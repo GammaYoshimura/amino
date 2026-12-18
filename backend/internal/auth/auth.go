@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/GammaYoshimura/amino/backend/internal/password"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -31,6 +32,8 @@ type window struct {
 	start time.Time
 	count int
 }
+
+var errSessionUnavailable = errors.New("session unavailable")
 
 func New(db *pgxpool.Pool) *Service {
 	return &Service{DB: db, limit: make(map[string]window), slots: make(chan struct{}, 2)}
@@ -149,6 +152,17 @@ func (s *Service) createSession(ctx context.Context, id string) (string, error) 
 	}
 	_, err = s.DB.Exec(ctx, "INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2::uuid,now()+interval '30 days')", hash, id)
 	return raw, err
+}
+
+func (s *Service) revokeSession(ctx context.Context, sessionID string) error {
+	var id string
+	if err := s.DB.QueryRow(ctx, "UPDATE sessions SET revoked_at=now() WHERE id=$1::uuid RETURNING id", sessionID).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errSessionUnavailable
+		}
+		return err
+	}
+	return nil
 }
 func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
