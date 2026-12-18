@@ -112,6 +112,7 @@ class _HomePageState extends State<HomePage> {
     var visibility = 'public';
     var saving = false;
     String? dialogError;
+    String? requestKey;
     final approved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -125,11 +126,13 @@ class _HomePageState extends State<HomePage> {
             TextField(
               controller: name,
               enabled: !saving,
+              onChanged: (_) => requestKey = null,
               decoration: const InputDecoration(labelText: 'Nombre'),
             ),
             TextField(
               controller: slug,
               enabled: !saving,
+              onChanged: (_) => requestKey = null,
               decoration: const InputDecoration(labelText: 'Dirección'),
             ),
             if (dialogError != null) ...[
@@ -144,7 +147,7 @@ class _HomePageState extends State<HomePage> {
               ],
               selected: {visibility},
               emptySelectionAllowed: false,
-              onSelectionChanged: saving ? null : (selected) => updateDialog(() => visibility = selected.first),
+              onSelectionChanged: saving ? null : (selected) => updateDialog(() { visibility = selected.first; requestKey = null; }),
             ),
           ],
         ),
@@ -157,7 +160,8 @@ class _HomePageState extends State<HomePage> {
             onPressed: saving ? null : () async {
               updateDialog(() { saving = true; dialogError = null; });
               try {
-                await widget.api.createCommunity(name.text, slug.text, visibility: visibility);
+                requestKey ??= widget.api.newIdempotencyKey();
+                await widget.api.createCommunity(name.text, slug.text, visibility: visibility, idempotencyKey: requestKey);
                 if (dialogContext.mounted) Navigator.pop(dialogContext, true);
               } on AuthException catch (e) {
                 if (dialogContext.mounted) updateDialog(() { dialogError = e.message; saving = false; });

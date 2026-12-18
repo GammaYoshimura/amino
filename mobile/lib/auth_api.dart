@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -14,6 +15,7 @@ class AuthApi {
     String path, {
     String method = 'GET',
     Map<String, String>? body,
+    Map<String, String>? headers,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
@@ -21,6 +23,7 @@ class AuthApi {
           .openUrl(method, base.resolve(path))
           .timeout(const Duration(seconds: 10));
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      headers?.forEach(request.headers.set);
       final cookie = await storage.read(key: _cookieKey);
       if (cookie != null && cookie.isNotEmpty) {
         request.headers.set(HttpHeaders.cookieHeader, cookie);
@@ -115,14 +118,24 @@ class AuthApi {
   Future<Map<String, dynamic>> createCommunity(
     String name,
     String slug,
-    {String visibility = 'public'}
+    {String visibility = 'public', String? idempotencyKey}
   ) async =>
       (await _send(
             '/v1/communities',
             method: 'POST',
             body: {'name': name, 'slug': slug, 'visibility': visibility},
+            headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
           ))
           as Map<String, dynamic>;
+
+  String newIdempotencyKey() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final value = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    return '${value.substring(0, 8)}-${value.substring(8, 12)}-${value.substring(12, 16)}-${value.substring(16, 20)}-${value.substring(20)}';
+  }
 
   Future<void> joinCommunity(String id) async =>
       _send('/v1/communities/$id/join', method: 'POST');

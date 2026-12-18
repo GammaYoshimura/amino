@@ -1,7 +1,9 @@
 package community
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,10 +12,12 @@ import (
 	"time"
 
 	"github.com/GammaYoshimura/amino/backend/internal/auth"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
+var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -139,6 +143,12 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
+	requestKey := strings.ToLower(strings.TrimSpace(r.Header.Get("Idempotency-Key")))
+	if !requestKeyPattern.MatchString(requestKey) {
+		http.Error(w, "invalid idempotency key", http.StatusBadRequest)
+		return
+	}
+	requestHash := sha256.Sum256([]byte(x.Name + "\x00" + x.Slug + "\x00" + x.Visibility))
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	tx, e := s.DB.Begin(ctx)
@@ -148,7 +158,22 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	var id string
-	e = tx.QueryRow(ctx, "INSERT INTO communities(name,slug,visibility,owner_id) VALUES($1,$2,$3,$4::uuid) RETURNING id", x.Name, x.Slug, x.Visibility, auth.Current(r).ID).Scan(&id)
+	e = tx.QueryRow(ctx, "INSERT INTO communities(name,slug,visibility,owner_id,create_request_key,create_request_hash) VALUES($1,$2,$3,$4::uuid,$5::uuid,$6) ON CONFLICT (owner_id,create_request_key) WHERE create_request_key IS NOT NULL DO NOTHING RETURNING id", x.Name, x.Slug, x.Visibility, auth.Current(r).ID, requestKey, requestHash[:]).Scan(&id)
+	if e == pgx.ErrNoRows {
+		var existingHash []byte
+		var existing item
+		e = tx.QueryRow(ctx, "SELECT id,name,slug,visibility,create_request_hash FROM communities WHERE owner_id=$1::uuid AND create_request_key=$2::uuid", auth.Current(r).ID, requestKey).Scan(&existing.ID, &existing.Name, &existing.Slug, &existing.Visibility, &existingHash)
+		if e != nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if !bytes.Equal(existingHash, requestHash[:]) {
+			http.Error(w, "idempotency key reused", http.StatusConflict)
+			return
+		}
+		out(w, map[string]string{"id": existing.ID, "name": existing.Name, "slug": existing.Slug, "visibility": existing.Visibility})
+		return
+	}
 	if e != nil {
 		http.Error(w, "community unavailable", 409)
 		return
