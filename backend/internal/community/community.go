@@ -1,0 +1,73 @@
+package community
+
+import (
+ "context"
+ "encoding/json"
+ "net/http"
+ "regexp"
+ "strings"
+ "time"
+
+ "github.com/GammaYoshimura/amino/backend/internal/auth"
+ "github.com/jackc/pgx/v5/pgxpool"
+)
+
+var slugPattern=regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
+type Service struct{DB *pgxpool.Pool}
+type input struct{Name string;Slug string;Visibility string;Title string;Body string}
+type item struct{ID string;Name string;Slug string;Visibility string;Role string;Title string;Body string;CreatedAt time.Time;Author string}
+func Register(m *http.ServeMux,db *pgxpool.Pool,authed func(http.Handler)http.Handler){
+ s:=&Service{DB:db}
+ m.Handle("GET /v1/communities",authed(http.HandlerFunc(s.list)))
+ m.Handle("POST /v1/communities",authed(http.HandlerFunc(s.create)))
+ m.Handle("POST /v1/communities/{id}/join",authed(http.HandlerFunc(s.join)))
+ m.Handle("GET /v1/communities/{id}/posts",authed(http.HandlerFunc(s.feed)))
+ m.Handle("POST /v1/communities/{id}/posts",authed(http.HandlerFunc(s.post)))
+ m.Handle("GET /v1/posts/{id}/comments",authed(http.HandlerFunc(s.comments)))
+ m.Handle("POST /v1/posts/{id}/comments",authed(http.HandlerFunc(s.comment)))
+}
+func decode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxBytesReader(w,r.Body,16384);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if d.Decode(v)!=nil{http.Error(w,"invalid request",400);return false};return true}
+func out(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");w.Header().Set("Cache-Control","no-store");_=json.NewEncoder(w).Encode(v)}
+func (s *Service) list(w http.ResponseWriter,r *http.Request){
+ ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second);defer cancel()
+ rows,e:=s.DB.Query(ctx,"SELECT c.id,c.name,c.slug,c.visibility,m.role FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.account_id=$1::uuid ORDER BY m.joined_at DESC LIMIT 100",auth.Current(r).ID)
+ if e!=nil{http.Error(w,"unavailable",503);return};defer rows.Close();v:=make([]item,0)
+ for rows.Next(){var x item;if rows.Scan(&x.ID,&x.Name,&x.Slug,&x.Visibility,&x.Role)!=nil{http.Error(w,"unavailable",503);return};v=append(v,x)}
+ out(w,v)
+}
+func (s *Service) create(w http.ResponseWriter,r *http.Request){
+ var x input;if !decode(w,r,&x){return};x.Name=strings.TrimSpace(x.Name);x.Slug=strings.ToLower(strings.TrimSpace(x.Slug))
+ if len(x.Name)<2||len(x.Name)>60||!slugPattern.MatchString(x.Slug){http.Error(w,"invalid request",400);return};if x.Visibility==""{x.Visibility="public"};if x.Visibility!="public"&&x.Visibility!="private"{http.Error(w,"invalid request",400);return}
+ ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel();tx,e:=s.DB.Begin(ctx);if e!=nil{http.Error(w,"unavailable",503);return};defer tx.Rollback(ctx)
+ var id string;e=tx.QueryRow(ctx,"INSERT INTO communities(name,slug,visibility,owner_id) VALUES($1,$2,$3,$4::uuid) RETURNING id",x.Name,x.Slug,x.Visibility,auth.Current(r).ID).Scan(&id)
+ if e!=nil{http.Error(w,"community unavailable",409);return}
+ _,e=tx.Exec(ctx,"INSERT INTO memberships(community_id,account_id,role) VALUES($1::uuid,$2::uuid,'leader')",id,auth.Current(r).ID)
+ if e!=nil||tx.Commit(ctx)!=nil{http.Error(w,"unavailable",503);return}
+ out(w,map[string]string{"id":id,"name":x.Name,"slug":x.Slug,"visibility":x.Visibility})
+}
+func (s *Service) join(w http.ResponseWriter,r *http.Request){
+ ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
+ tag,e:=s.DB.Exec(ctx,"INSERT INTO memberships(community_id,account_id) SELECT id,$2::uuid FROM communities WHERE id=$1::uuid AND visibility='public' ON CONFLICT DO NOTHING",r.PathValue("id"),auth.Current(r).ID)
+ if e!=nil{http.Error(w,"unavailable",503);return};if tag.RowsAffected()==0{var ok bool;e=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)",r.PathValue("id"),auth.Current(r).ID).Scan(&ok);if e!=nil||!ok{http.Error(w,"community unavailable",404);return}}
+ w.WriteHeader(204)
+}
+func(s *Service) member(ctx context.Context,c,u string)bool{var ok bool;return s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)",c,u).Scan(&ok)==nil&&ok}
+func(s *Service) feed(w http.ResponseWriter,r *http.Request){
+ ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second);defer cancel();if !s.member(ctx,r.PathValue("id"),auth.Current(r).ID){http.Error(w,"unavailable",404);return}
+ rows,e:=s.DB.Query(ctx,"SELECT p.id,p.title,p.body,p.created_at,a.email FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50",r.PathValue("id"));if e!=nil{http.Error(w,"unavailable",503);return};defer rows.Close();v:=make([]item,0)
+ for rows.Next(){var x item;if rows.Scan(&x.ID,&x.Title,&x.Body,&x.CreatedAt,&x.Author)!=nil{http.Error(w,"unavailable",503);return};v=append(v,x)};out(w,v)
+}
+func(s *Service) post(w http.ResponseWriter,r *http.Request){
+ var x input;if !decode(w,r,&x){return};x.Title=strings.TrimSpace(x.Title);x.Body=strings.TrimSpace(x.Body);if len(x.Title)<1||len(x.Title)>120||len(x.Body)<1||len(x.Body)>12000{http.Error(w,"invalid request",400);return}
+ ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel();if !s.member(ctx,r.PathValue("id"),auth.Current(r).ID){http.Error(w,"unavailable",404);return};var id string
+ if e:=s.DB.QueryRow(ctx,"INSERT INTO posts(community_id,author_id,title,body) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id",r.PathValue("id"),auth.Current(r).ID,x.Title,x.Body).Scan(&id);e!=nil{http.Error(w,"unavailable",503);return};out(w,map[string]string{"id":id})
+}
+func(s *Service) comments(w http.ResponseWriter,r *http.Request){
+ ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second);defer cancel();var c string;if e:=s.DB.QueryRow(ctx,"SELECT community_id FROM posts WHERE id=$1::uuid AND deleted_at IS NULL",r.PathValue("id")).Scan(&c);e!=nil||!s.member(ctx,c,auth.Current(r).ID){http.Error(w,"unavailable",404);return}
+ rows,e:=s.DB.Query(ctx,"SELECT c.id,c.body,c.created_at,a.email FROM comments c JOIN accounts a ON a.id=c.author_id WHERE c.post_id=$1::uuid AND c.deleted_at IS NULL ORDER BY c.created_at,c.id LIMIT 100",r.PathValue("id"));if e!=nil{http.Error(w,"unavailable",503);return};defer rows.Close();v:=make([]item,0)
+ for rows.Next(){var x item;if rows.Scan(&x.ID,&x.Body,&x.CreatedAt,&x.Author)!=nil{http.Error(w,"unavailable",503);return};v=append(v,x)};out(w,v)
+}
+func(s *Service) comment(w http.ResponseWriter,r *http.Request){
+ var x input;if !decode(w,r,&x){return};x.Body=strings.TrimSpace(x.Body);if len(x.Body)<1||len(x.Body)>2000{http.Error(w,"invalid request",400);return};ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel();var id string
+ e:=s.DB.QueryRow(ctx,"INSERT INTO comments(post_id,author_id,body) SELECT p.id,$2::uuid,$3 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id",r.PathValue("id"),auth.Current(r).ID,x.Body).Scan(&id);if e!=nil{http.Error(w,"unavailable",404);return};out(w,map[string]string{"id":id})
+}
