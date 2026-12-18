@@ -128,6 +128,17 @@ class AuthApi {
           ))
           as Map<String, dynamic>;
 
+  Future<Map<String, dynamic>> setCommunityAlias(
+    String communityId,
+    String alias,
+  ) async =>
+      (await _send(
+            '/v1/alias',
+            method: 'POST',
+            body: {'community_id': communityId, 'alias': alias},
+          ))
+          as Map<String, dynamic>;
+
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
 
