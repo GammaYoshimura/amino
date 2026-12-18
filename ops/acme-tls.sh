@@ -44,6 +44,15 @@ server {
         proxy_connect_timeout 3s;
         proxy_read_timeout 10s;
     }
+    location = /ws {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 1h;
+    }
     location / { return 503; }
 }
 NGINX

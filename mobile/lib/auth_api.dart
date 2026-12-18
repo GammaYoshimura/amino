@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -140,6 +141,25 @@ class AuthApi {
 
   Future<void> comment(String postId, String body) async =>
       _send('/v1/posts/$postId/comments', method: 'POST', body: {'body': body});
+
+  Future<List<dynamic>> chats(String communityId) async =>
+      (await _send('/v1/chats?community_id=${Uri.encodeQueryComponent(communityId)}')) as List<dynamic>;
+
+  Future<Map<String, dynamic>> createChat(String communityId, String name) async =>
+      (await _send('/v1/chats', method: 'POST', body: {'community_id': communityId, 'name': name})) as Map<String, dynamic>;
+
+  Future<void> joinChat(String chatId) async =>
+      _send('/v1/chats/$chatId/join', method: 'POST');
+
+  Future<List<dynamic>> chatMessages(String chatId) async =>
+      (await _send('/v1/chats/$chatId/messages')) as List<dynamic>;
+
+  Future<WebSocket> connectChat(String chatId) async {
+    final cookie = await storage.read(key: _cookieKey);
+    if (cookie == null || cookie.isEmpty) throw const AuthSessionExpired();
+    final uri = Uri.https(base.host, '/ws', {'chat_id': chatId}).replace(scheme: 'wss');
+    return WebSocket.connect(uri.toString(), headers: {HttpHeaders.cookieHeader: cookie}).timeout(const Duration(seconds: 10));
+  }
 
   Future<void> logout() async {
     try {
