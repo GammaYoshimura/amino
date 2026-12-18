@@ -50,17 +50,43 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> editProfile() async {
     final controller = TextEditingController(text: displayName);
-    final approved = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Editar perfil'),
-      content: TextField(controller: controller, autofocus: true, maxLength: 32, decoration: const InputDecoration(labelText: 'Nombre público')),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))],
-    ));
-    if (approved != true) { controller.dispose(); return; }
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Editar perfil'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 32,
+          decoration: const InputDecoration(labelText: 'Nombre público'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) {
+      controller.dispose();
+      return;
+    }
     try {
       final result = await widget.api.updateDisplayName(controller.text);
-      if (mounted) setState(() => displayName = result['display_name'] as String? ?? displayName);
+      if (mounted)
+        setState(
+          () => displayName = result['display_name'] as String? ?? displayName,
+        );
     } on AuthException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       controller.dispose();
     }
@@ -69,19 +95,39 @@ class _HomePageState extends State<HomePage> {
   Future<void> refreshDaily() async {
     try {
       final result = await widget.api.dailyStatus();
-      if (mounted) setState(() { daily = result; dailyLoading = false; dailyError = null; });
+      if (mounted)
+        setState(() {
+          daily = result;
+          dailyLoading = false;
+          dailyError = null;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { dailyLoading = false; dailyError = e.message; });
+      if (mounted)
+        setState(() {
+          dailyLoading = false;
+          dailyError = e.message;
+        });
     }
   }
 
   Future<void> claimDaily() async {
-    setState(() { claiming = true; dailyError = null; });
+    setState(() {
+      claiming = true;
+      dailyError = null;
+    });
     try {
       final result = await widget.api.claimDailyVisit();
-      if (mounted) setState(() { daily = result; claiming = false; });
+      if (mounted)
+        setState(() {
+          daily = result;
+          claiming = false;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { dailyError = e.message; claiming = false; });
+      if (mounted)
+        setState(() {
+          dailyError = e.message;
+          claiming = false;
+        });
     }
   }
 
@@ -118,59 +164,94 @@ class _HomePageState extends State<HomePage> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, updateDialog) {
-        return AlertDialog(
-        title: const Text('Crear comunidad'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              enabled: !saving,
-              onChanged: (_) => requestKey = null,
-              decoration: const InputDecoration(labelText: 'Nombre'),
-            ),
-            TextField(
-              controller: slug,
-              enabled: !saving,
-              onChanged: (_) => requestKey = null,
-              decoration: const InputDecoration(labelText: 'Dirección'),
-            ),
-            if (dialogError != null) ...[
-              const SizedBox(height: Spacing.small),
-              Text(dialogError!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
-            ],
-            const SizedBox(height: Spacing.medium),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'public', label: Text('Pública'), icon: Icon(Icons.public)),
-                ButtonSegment(value: 'private', label: Text('Privada'), icon: Icon(Icons.lock_outline)),
+          return AlertDialog(
+            title: const Text('Crear comunidad'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  enabled: !saving,
+                  onChanged: (_) => requestKey = null,
+                  decoration: const InputDecoration(labelText: 'Nombre'),
+                ),
+                TextField(
+                  controller: slug,
+                  enabled: !saving,
+                  onChanged: (_) => requestKey = null,
+                  decoration: const InputDecoration(labelText: 'Dirección'),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: Spacing.small),
+                  Text(
+                    dialogError!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: Spacing.medium),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'public',
+                      label: Text('Pública'),
+                      icon: Icon(Icons.public),
+                    ),
+                    ButtonSegment(
+                      value: 'private',
+                      label: Text('Privada'),
+                      icon: Icon(Icons.lock_outline),
+                    ),
+                  ],
+                  selected: {visibility},
+                  emptySelectionAllowed: false,
+                  onSelectionChanged: saving
+                      ? null
+                      : (selected) => updateDialog(() {
+                          visibility = selected.first;
+                          requestKey = null;
+                        }),
+                ),
               ],
-              selected: {visibility},
-              emptySelectionAllowed: false,
-              onSelectionChanged: saving ? null : (selected) => updateDialog(() { visibility = selected.first; requestKey = null; }),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: saving ? null : () async {
-              updateDialog(() { saving = true; dialogError = null; });
-              try {
-                requestKey ??= widget.api.newIdempotencyKey();
-                await widget.api.createCommunity(name.text, slug.text, visibility: visibility, idempotencyKey: requestKey);
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } on AuthException catch (e) {
-                if (dialogContext.mounted) updateDialog(() { dialogError = e.message; saving = false; });
-              }
-            },
-            child: Text(saving ? 'Creando…' : 'Crear'),
-          ),
-        ],
-      );
+            actions: [
+              TextButton(
+                onPressed: saving
+                    ? null
+                    : () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        updateDialog(() {
+                          saving = true;
+                          dialogError = null;
+                        });
+                        try {
+                          requestKey ??= widget.api.newIdempotencyKey();
+                          await widget.api.createCommunity(
+                            name.text,
+                            slug.text,
+                            visibility: visibility,
+                            idempotencyKey: requestKey,
+                          );
+                          if (dialogContext.mounted)
+                            Navigator.pop(dialogContext, true);
+                        } on AuthException catch (e) {
+                          if (dialogContext.mounted)
+                            updateDialog(() {
+                              dialogError = e.message;
+                              saving = false;
+                            });
+                        }
+                      },
+                child: Text(saving ? 'Creando…' : 'Crear'),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -212,7 +293,11 @@ class _HomePageState extends State<HomePage> {
     appBar: AppBar(
       title: Text(selectedTab == 0 ? 'Mis comunidades' : 'Explorar'),
       actions: [
-        IconButton(onPressed: editProfile, tooltip: 'Editar perfil', icon: const Icon(Icons.person_outline)),
+        IconButton(
+          onPressed: editProfile,
+          tooltip: 'Editar perfil',
+          icon: const Icon(Icons.person_outline),
+        ),
         IconButton(
           onPressed: widget.logout,
           tooltip: 'Cerrar sesión',
@@ -220,75 +305,109 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
     ),
-    floatingActionButton: selectedTab == 0 ? FloatingActionButton.extended(
-      onPressed: chooseCommunityAction,
-      icon: const Icon(Icons.add),
-      label: const Text('Crear o unirte'),
-    ) : null,
+    floatingActionButton: selectedTab == 0
+        ? FloatingActionButton.extended(
+            onPressed: chooseCommunityAction,
+            icon: const Icon(Icons.add),
+            label: const Text('Crear o unirte'),
+          )
+        : null,
     body: IndexedStack(
       index: selectedTab,
       children: [
         RefreshIndicator(
           onRefresh: refresh,
           child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Spacing.medium,
-          Spacing.medium,
-          Spacing.medium,
-          100,
-        ),
-        children: [
-          Text(
-            'Hola, $displayName',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: Spacing.medium),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Spacing.medium),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Actividad diaria', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: Spacing.small),
-                if (dailyLoading) const LinearProgressIndicator(),
-                if (dailyError != null) Text(dailyError!),
-                if (daily != null) ...[
-                  Text('Racha actual: ${value(daily!, 'streak') ?? 0} días'),
-                  if ((value(daily!, 'achievements') as List<dynamic>? ?? []).contains('seven_day_checkin'))
-                    const Chip(avatar: Icon(Icons.emoji_events_outlined), label: Text('Logro: 7 días seguidos')),
-                  const SizedBox(height: Spacing.small),
-                  FilledButton.icon(
-                    onPressed: claiming || value(daily!, 'checked_in') == true ? null : claimDaily,
-                    icon: Icon(value(daily!, 'checked_in') == true ? Icons.check : Icons.today),
-                    label: Text(claiming ? 'Guardando…' : value(daily!, 'checked_in') == true ? 'Visita de hoy registrada' : 'Registrar visita de hoy'),
-                  ),
-                ],
-              ]),
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.medium,
+              Spacing.medium,
+              Spacing.medium,
+              100,
             ),
-          ),
-          const SizedBox(height: Spacing.medium),
-          AsyncStateBanner(
-            loading: loading,
-            error: error,
-            empty: communities.isEmpty,
-            emptyMessage: 'Todavía no tienes comunidades. Crea una para empezar.',
-            onRetry: refresh,
-          ),
-          for (final item in communities)
-            if (item is Map<String, dynamic>)
+            children: [
+              Text(
+                'Hola, $displayName',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: Spacing.medium),
               Card(
-                child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.people)),
-                  title: Text(value(item, 'name') as String? ?? 'Comunidad'),
-                  subtitle: Text(
-                    'amino/' + (value(item, 'slug') as String? ?? ''),
-                  ),
-                  onTap: () => Navigator.push(
-                    context,
-                    aminoRoute('/communities/feed', FeedPage(api: widget.api, community: item)),
+                child: Padding(
+                  padding: const EdgeInsets.all(Spacing.medium),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Actividad diaria',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: Spacing.small),
+                      if (dailyLoading) const LinearProgressIndicator(),
+                      if (dailyError != null) Text(dailyError!),
+                      if (daily != null) ...[
+                        Text(
+                          'Racha actual: ${value(daily!, 'streak') ?? 0} días',
+                        ),
+                        if ((value(daily!, 'achievements') as List<dynamic>? ??
+                                [])
+                            .contains('seven_day_checkin'))
+                          const Chip(
+                            avatar: Icon(Icons.emoji_events_outlined),
+                            label: Text('Logro: 7 días seguidos'),
+                          ),
+                        const SizedBox(height: Spacing.small),
+                        FilledButton.icon(
+                          onPressed:
+                              claiming || value(daily!, 'checked_in') == true
+                              ? null
+                              : claimDaily,
+                          icon: Icon(
+                            value(daily!, 'checked_in') == true
+                                ? Icons.check
+                                : Icons.today,
+                          ),
+                          label: Text(
+                            claiming
+                                ? 'Guardando…'
+                                : value(daily!, 'checked_in') == true
+                                ? 'Visita de hoy registrada'
+                                : 'Registrar visita de hoy',
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
-        ],
+              const SizedBox(height: Spacing.medium),
+              AsyncStateBanner(
+                loading: loading,
+                error: error,
+                empty: communities.isEmpty,
+                emptyMessage:
+                    'Todavía no tienes comunidades. Crea una para empezar.',
+                onRetry: refresh,
+              ),
+              for (final item in communities)
+                if (item is Map<String, dynamic>)
+                  Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.people)),
+                      title: Text(
+                        value(item, 'name') as String? ?? 'Comunidad',
+                      ),
+                      subtitle: Text(
+                        'amino/' + (value(item, 'slug') as String? ?? ''),
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        aminoRoute(
+                          '/communities/feed',
+                          FeedPage(api: widget.api, community: item),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
           ),
         ),
         DiscoverPage(api: widget.api, embedded: true),
@@ -301,8 +420,14 @@ class _HomePageState extends State<HomePage> {
         if (index == 0) refresh();
       },
       destinations: const [
-        NavigationDestination(icon: Icon(Icons.people_outline), label: 'Comunidades'),
-        NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'Explorar'),
+        NavigationDestination(
+          icon: Icon(Icons.people_outline),
+          label: 'Comunidades',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.explore_outlined),
+          label: 'Explorar',
+        ),
       ],
     ),
   );
@@ -359,65 +484,83 @@ class _FeedPageState extends State<FeedPage> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, updateDialog) => AlertDialog(
-        title: const Text('Nueva publicación'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              enabled: !saving,
-              onChanged: (_) => idempotencyKey = null,
-              maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Título'),
-            ),
-            TextField(
-              controller: body,
-              enabled: !saving,
-              minLines: 3,
-              maxLines: 6,
-              maxLength: 12000,
-              onChanged: (_) => idempotencyKey = null,
-              decoration: const InputDecoration(
-                labelText: '¿Qué quieres compartir?',
+          title: const Text('Nueva publicación'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                enabled: !saving,
+                onChanged: (_) => idempotencyKey = null,
+                maxLength: 120,
+                decoration: const InputDecoration(labelText: 'Título'),
               ),
-            ),
-            if (dialogError != null)
-              Text(
-                dialogError!,
-                style: TextStyle(color: Theme.of(dialogContext).colorScheme.error),
+              TextField(
+                controller: body,
+                enabled: !saving,
+                minLines: 3,
+                maxLines: 6,
+                maxLength: 12000,
+                onChanged: (_) => idempotencyKey = null,
+                decoration: const InputDecoration(
+                  labelText: '¿Qué quieres compartir?',
+                ),
               ),
+              if (dialogError != null)
+                Text(
+                  dialogError!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (title.text.trim().isEmpty ||
+                          body.text.trim().isEmpty) {
+                        updateDialog(
+                          () =>
+                              dialogError = 'Escribe un título y el contenido.',
+                        );
+                        return;
+                      }
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        idempotencyKey ??= widget.api.newIdempotencyKey();
+                        await widget.api.publish(
+                          communityId,
+                          title.text,
+                          body.text,
+                          idempotencyKey: idempotencyKey,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted) {
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Publicando…' : 'Publicar'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: saving ? null : () async {
-              if (title.text.trim().isEmpty || body.text.trim().isEmpty) {
-                updateDialog(() => dialogError = 'Escribe un título y el contenido.');
-                return;
-              }
-              updateDialog(() { saving = true; dialogError = null; });
-              try {
-                idempotencyKey ??= widget.api.newIdempotencyKey();
-                await widget.api.publish(
-                  communityId,
-                  title.text,
-                  body.text,
-                  idempotencyKey: idempotencyKey,
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } on AuthException catch (e) {
-                if (dialogContext.mounted) {
-                  updateDialog(() { dialogError = e.message; saving = false; });
-                }
-              }
-            },
-            child: Text(saving ? 'Publicando…' : 'Publicar'),
-          ),
-        ],
       ),
     );
     title.dispose();
@@ -441,9 +584,13 @@ class _FeedPageState extends State<FeedPage> {
         IconButton(
           tooltip: 'Salas de chat',
           icon: const Icon(Icons.forum_outlined),
-          onPressed: () => Navigator.push(context, aminoRoute(
-            '/communities/chats', ChatsPage(api: widget.api, community: widget.community),
-          )),
+          onPressed: () => Navigator.push(
+            context,
+            aminoRoute(
+              '/communities/chats',
+              ChatsPage(api: widget.api, community: widget.community),
+            ),
+          ),
         ),
       ],
     ),
@@ -522,41 +669,115 @@ class _ChatsPageState extends State<ChatsPage> {
   String? error;
   String get communityId => value(widget.community, 'id') as String;
   @override
-  void initState() { super.initState(); refresh(); }
-  Future<void> refresh() async {
-    setState(() { loading = true; error = null; });
-    try { final result = await widget.api.chats(communityId); if (mounted) setState(() { chats = result; loading = false; }); }
-    on AuthException catch (e) { if (mounted) setState(() { error = e.message; loading = false; }); }
+  void initState() {
+    super.initState();
+    refresh();
   }
+
+  Future<void> refresh() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.chats(communityId);
+      if (mounted)
+        setState(() {
+          chats = result;
+          loading = false;
+        });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+    }
+  }
+
   Future<void> create() async {
     final name = TextEditingController();
-    final accepted = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Nueva sala'),
-      content: TextField(controller: name, maxLength: 60, decoration: const InputDecoration(labelText: 'Nombre de la sala')),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Crear'))],
-    ));
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nueva sala'),
+        content: TextField(
+          controller: name,
+          maxLength: 60,
+          decoration: const InputDecoration(labelText: 'Nombre de la sala'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Crear'),
+          ),
+        ],
+      ),
+    );
     if (accepted != true) return;
-    try { await widget.api.createChat(communityId, name.text); await refresh(); }
-    on AuthException catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+    try {
+      await widget.api.createChat(communityId, name.text);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Salas de chat')),
-    floatingActionButton: FloatingActionButton.extended(onPressed: create, icon: const Icon(Icons.add), label: const Text('Crear sala')),
-    body: RefreshIndicator(onRefresh: refresh, child: ListView(
-      padding: const EdgeInsets.all(Spacing.medium),
-      children: [if (loading) const LinearProgressIndicator(), if (error != null) ListTile(title: Text(error!)),
-        if (!loading && chats.isEmpty && error == null) const Padding(padding: EdgeInsets.all(Spacing.large), child: Text('Aún no hay salas. Crea la primera.', textAlign: TextAlign.center)),
-        AsyncStateBanner(
-          loading: loading,
-          error: error,
-          empty: chats.isEmpty,
-          emptyMessage: 'Aún no hay salas. Crea la primera.',
-          onRetry: refresh,
-        ),
-        for (final item in chats) if (item is Map<String, dynamic>) Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.forum)), title: Text(value(item, 'name') as String? ?? 'Sala'), onTap: () => Navigator.push(context, aminoRoute('/chat/room', ChatRoomPage(api: widget.api, chat: item))))),
-      ],
-    )),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: create,
+      icon: const Icon(Icons.add),
+      label: const Text('Crear sala'),
+    ),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(Spacing.medium),
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null) ListTile(title: Text(error!)),
+          if (!loading && chats.isEmpty && error == null)
+            const Padding(
+              padding: EdgeInsets.all(Spacing.large),
+              child: Text(
+                'Aún no hay salas. Crea la primera.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          AsyncStateBanner(
+            loading: loading,
+            error: error,
+            empty: chats.isEmpty,
+            emptyMessage: 'Aún no hay salas. Crea la primera.',
+            onRetry: refresh,
+          ),
+          for (final item in chats)
+            if (item is Map<String, dynamic>)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.forum)),
+                  title: Text(value(item, 'name') as String? ?? 'Sala'),
+                  onTap: () => Navigator.push(
+                    context,
+                    aminoRoute(
+                      '/chat/room',
+                      ChatRoomPage(api: widget.api, chat: item),
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -578,20 +799,42 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   String? error;
   String get chatId => value(widget.chat, 'id') as String;
   @override
-  void initState() { super.initState(); open(); }
+  void initState() {
+    super.initState();
+    open();
+  }
+
   Future<void> open() async {
     await subscription?.cancel();
     final oldSocket = socket;
     socket = null;
     await oldSocket?.close();
     if (!mounted) return;
-    setState(() { loading = true; error = null; });
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       await widget.api.joinChat(chatId);
       socket = await widget.api.connectChat(chatId);
-      subscription = socket!.listen((data) {
-        if (data is String) { try { final item = jsonDecode(data); if (item is Map<String, dynamic> && mounted) setState(() => _addMessage(item)); } catch (_) {} }
-      }, onError: (_) { if (mounted) setState(() => error = 'Se perdió la conexión en tiempo real.'); }, onDone: () { if (mounted) setState(() => error = 'Chat desconectado.'); });
+      subscription = socket!.listen(
+        (data) {
+          if (data is String) {
+            try {
+              final item = jsonDecode(data);
+              if (item is Map<String, dynamic> && mounted)
+                setState(() => _addMessage(item));
+            } catch (_) {}
+          }
+        },
+        onError: (_) {
+          if (mounted)
+            setState(() => error = 'Se perdió la conexión en tiempo real.');
+        },
+        onDone: () {
+          if (mounted) setState(() => error = 'Chat desconectado.');
+        },
+      );
       int? lastId;
       for (final item in messages) {
         final id = int.tryParse(value(item, 'id')?.toString() ?? '');
@@ -599,38 +842,135 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       }
       final history = await widget.api.chatMessages(chatId, after: lastId);
       if (!mounted) return;
-      setState(() { for (final item in history.whereType<Map<String, dynamic>>()) _addMessage(item); loading = false; });
-    } on AuthException catch (e) { if (mounted) setState(() { error = e.message; loading = false; }); }
-    on SocketException { if (mounted) setState(() { error = 'No se pudo conectar al chat.'; loading = false; }); }
-    on WebSocketException { if (mounted) setState(() { error = 'No se pudo abrir la conexión segura del chat.'; loading = false; }); }
-    on TimeoutException { if (mounted) setState(() { error = 'La conexión tardó demasiado.'; loading = false; }); }
+      setState(() {
+        for (final item in history.whereType<Map<String, dynamic>>())
+          _addMessage(item);
+        loading = false;
+      });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+    } on SocketException {
+      if (mounted)
+        setState(() {
+          error = 'No se pudo conectar al chat.';
+          loading = false;
+        });
+    } on WebSocketException {
+      if (mounted)
+        setState(() {
+          error = 'No se pudo abrir la conexión segura del chat.';
+          loading = false;
+        });
+    } on TimeoutException {
+      if (mounted)
+        setState(() {
+          error = 'La conexión tardó demasiado.';
+          loading = false;
+        });
+    }
   }
+
   void _addMessage(Map<String, dynamic> item) {
     final id = value(item, 'id')?.toString();
-    if (id == null || messages.any((existing) => value(existing, 'id')?.toString() == id)) return;
+    if (id == null ||
+        messages.any((existing) => value(existing, 'id')?.toString() == id))
+      return;
     messages.add(item);
-    messages.sort((a, b) => (int.tryParse(value(a, 'id')?.toString() ?? '') ?? 0).compareTo(int.tryParse(value(b, 'id')?.toString() ?? '') ?? 0));
+    messages.sort(
+      (a, b) => (int.tryParse(value(a, 'id')?.toString() ?? '') ?? 0).compareTo(
+        int.tryParse(value(b, 'id')?.toString() ?? '') ?? 0,
+      ),
+    );
   }
+
   Future<void> send() async {
     final body = input.text.trim();
     if (body.isEmpty || socket?.readyState != WebSocket.open) return;
     socket!.add(jsonEncode({'body': body}));
     input.clear();
   }
+
   @override
-  void dispose() { subscription?.cancel(); socket?.close(); input.dispose(); scroll.dispose(); super.dispose(); }
+  void dispose() {
+    subscription?.cancel();
+    socket?.close();
+    input.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(value(widget.chat, 'name') as String? ?? 'Chat')),
-    body: Column(children: [
-      if (loading) const LinearProgressIndicator(),
-      if (error != null) MaterialBanner(content: Text(error!), actions: [TextButton(onPressed: open, child: const Text('Reintentar'))]),
-      Expanded(child: ListView.builder(controller: scroll, padding: const EdgeInsets.all(Spacing.medium), itemCount: messages.length, itemBuilder: (context, index) {
-        final item = messages[index];
-        return Align(alignment: Alignment.centerLeft, child: Card(child: Padding(padding: const EdgeInsets.all(Spacing.medium), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value(item, 'author') as String? ?? 'Usuario', style: Theme.of(context).textTheme.labelSmall), const SizedBox(height: 4), Text(value(item, 'body') as String? ?? '')]))));
-      })),
-      SafeArea(child: Padding(padding: const EdgeInsets.all(Spacing.small), child: Row(children: [Expanded(child: TextField(controller: input, maxLength: 2000, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Escribe un mensaje', counterText: ''))), IconButton(onPressed: send, icon: const Icon(Icons.send))]))),
-    ]),
+    appBar: AppBar(
+      title: Text(value(widget.chat, 'name') as String? ?? 'Chat'),
+    ),
+    body: Column(
+      children: [
+        if (loading) const LinearProgressIndicator(),
+        if (error != null)
+          MaterialBanner(
+            content: Text(error!),
+            actions: [
+              TextButton(onPressed: open, child: const Text('Reintentar')),
+            ],
+          ),
+        Expanded(
+          child: ListView.builder(
+            controller: scroll,
+            padding: const EdgeInsets.all(Spacing.medium),
+            itemCount: messages.length,
+            itemBuilder: (context, index) {
+              final item = messages[index];
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(Spacing.medium),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          value(item, 'author') as String? ?? 'Usuario',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(value(item, 'body') as String? ?? ''),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.small),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: input,
+                    maxLength: 2000,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      hintText: 'Escribe un mensaje',
+                      counterText: '',
+                    ),
+                  ),
+                ),
+                IconButton(onPressed: send, icon: const Icon(Icons.send)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -862,6 +1202,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
     return widget.embedded
         ? content
-        : Scaffold(appBar: AppBar(title: const Text('Explorar comunidades')), body: content);
+        : Scaffold(
+            appBar: AppBar(title: const Text('Explorar comunidades')),
+            body: content,
+          );
   }
 }

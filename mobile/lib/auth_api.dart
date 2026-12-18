@@ -51,11 +51,12 @@ class AuthApi {
         }
         throw AuthException(switch (response.statusCode) {
           400 => 'Revisa el correo y la contraseña.',
-          409 => path == '/auth/register'
-              ? 'Ya existe una cuenta con ese correo.'
-              : path.contains('/posts')
-              ? 'La clave de publicación ya se usó con otro contenido.'
-              : 'Ya existe una comunidad con esa dirección.',
+          409 =>
+            path == '/auth/register'
+                ? 'Ya existe una cuenta con ese correo.'
+                : path.contains('/posts')
+                ? 'La clave de publicación ya se usó con otro contenido.'
+                : 'Ya existe una comunidad con esa dirección.',
           429 => 'Demasiados intentos. Espera un minuto.',
           401 => 'Correo o contraseña incorrectos.',
           _ => 'No se pudo conectar. Inténtalo de nuevo.',
@@ -108,7 +109,12 @@ class AuthApi {
       (await _send('/auth/me')) as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> updateDisplayName(String displayName) async =>
-      (await _send('/auth/profile', method: 'PATCH', body: {'display_name': displayName})) as Map<String, dynamic>;
+      (await _send(
+            '/auth/profile',
+            method: 'PATCH',
+            body: {'display_name': displayName},
+          ))
+          as Map<String, dynamic>;
 
   Future<List<dynamic>> communities() async =>
       (await _send('/v1/communities')) as List<dynamic>;
@@ -119,9 +125,10 @@ class AuthApi {
 
   Future<Map<String, dynamic>> createCommunity(
     String name,
-    String slug,
-    {String visibility = 'public', String? idempotencyKey}
-  ) async =>
+    String slug, {
+    String visibility = 'public',
+    String? idempotencyKey,
+  }) async =>
       (await _send(
             '/v1/communities',
             method: 'POST',
@@ -135,7 +142,9 @@ class AuthApi {
     final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final value = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    final value = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
     return '${value.substring(0, 8)}-${value.substring(8, 12)}-${value.substring(12, 16)}-${value.substring(16, 20)}-${value.substring(20)}';
   }
 
@@ -156,9 +165,7 @@ class AuthApi {
             '/v1/communities/$id/posts',
             method: 'POST',
             body: {'title': title, 'body': body},
-            headers: {
-              'Idempotency-Key': idempotencyKey ?? newIdempotencyKey(),
-            },
+            headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
           ))
           as Map<String, dynamic>;
 
@@ -175,22 +182,41 @@ class AuthApi {
       (await _send('/v1/checkin', method: 'POST')) as Map<String, dynamic>;
 
   Future<List<dynamic>> chats(String communityId) async =>
-      (await _send('/v1/chats?community_id=${Uri.encodeQueryComponent(communityId)}')) as List<dynamic>;
+      (await _send(
+            '/v1/chats?community_id=${Uri.encodeQueryComponent(communityId)}',
+          ))
+          as List<dynamic>;
 
-  Future<Map<String, dynamic>> createChat(String communityId, String name) async =>
-      (await _send('/v1/chats', method: 'POST', body: {'community_id': communityId, 'name': name})) as Map<String, dynamic>;
+  Future<Map<String, dynamic>> createChat(
+    String communityId,
+    String name,
+  ) async =>
+      (await _send(
+            '/v1/chats',
+            method: 'POST',
+            body: {'community_id': communityId, 'name': name},
+          ))
+          as Map<String, dynamic>;
 
   Future<void> joinChat(String chatId) async =>
       _send('/v1/chats/$chatId/join', method: 'POST');
 
   Future<List<dynamic>> chatMessages(String chatId, {int? after}) async =>
-      (await _send('/v1/chats/$chatId/messages${after == null ? '' : '?after=$after'}')) as List<dynamic>;
+      (await _send(
+            '/v1/chats/$chatId/messages${after == null ? '' : '?after=$after'}',
+          ))
+          as List<dynamic>;
 
   Future<WebSocket> connectChat(String chatId) async {
     final cookie = await storage.read(key: _cookieKey);
     if (cookie == null || cookie.isEmpty) throw const AuthSessionExpired();
-    final uri = Uri.https(base.host, '/ws', {'chat_id': chatId}).replace(scheme: 'wss');
-    return WebSocket.connect(uri.toString(), headers: {HttpHeaders.cookieHeader: cookie}).timeout(const Duration(seconds: 10));
+    final uri = Uri.https(base.host, '/ws', {
+      'chat_id': chatId,
+    }).replace(scheme: 'wss');
+    return WebSocket.connect(
+      uri.toString(),
+      headers: {HttpHeaders.cookieHeader: cookie},
+    ).timeout(const Duration(seconds: 10));
   }
 
   Future<void> logout() async {
