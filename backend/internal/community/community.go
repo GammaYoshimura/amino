@@ -394,10 +394,20 @@ func (s *Service) comment(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	id, e := s.createComment(ctx, r.PathValue("id"), auth.Current(r).ID, x.Body)
+	requestKey := strings.ToLower(strings.TrimSpace(r.Header.Get("Idempotency-Key")))
+	if requestKey != "" && !requestKeyPattern.MatchString(requestKey) {
+		http.Error(w, "invalid idempotency key", http.StatusBadRequest)
+		return
+	}
+	requestHash := sha256.Sum256([]byte(r.PathValue("id") + "\x00" + x.Body))
+	id, e := s.createComment(ctx, r.PathValue("id"), auth.Current(r).ID, x.Body, requestKey, requestHash[:])
 	if e != nil {
 		if errors.Is(e, errCommentUnavailable) {
 			http.Error(w, "unavailable", http.StatusNotFound)
+			return
+		}
+		if errors.Is(e, errIdempotencyConflict) {
+			http.Error(w, "idempotency key reused", http.StatusConflict)
 			return
 		}
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
@@ -406,9 +416,28 @@ func (s *Service) comment(w http.ResponseWriter, r *http.Request) {
 	out(w, map[string]string{"id": id})
 }
 
-func (s *Service) createComment(ctx context.Context, postID, authorID, body string) (string, error) {
+func (s *Service) createComment(ctx context.Context, postID, authorID, body, requestKey string, requestHash []byte) (string, error) {
 	var id string
-	e := s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,author_id,body) SELECT p.id,$2::uuid,$3 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", postID, authorID, body).Scan(&id)
+	var e error
+	if requestKey == "" {
+		e = s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,author_id,body) SELECT p.id,$2::uuid,$3 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", postID, authorID, body).Scan(&id)
+	} else {
+		e = s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,author_id,body,create_request_key,create_request_hash) SELECT p.id,$2::uuid,$3,$4::uuid,$5 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL ON CONFLICT (author_id,create_request_key) WHERE create_request_key IS NOT NULL DO NOTHING RETURNING comments.id", postID, authorID, body, requestKey, requestHash).Scan(&id)
+	}
+	if errors.Is(e, pgx.ErrNoRows) && requestKey != "" {
+		var existingHash []byte
+		e = s.DB.QueryRow(ctx, "SELECT id,create_request_hash FROM comments WHERE author_id=$1::uuid AND create_request_key=$2::uuid", authorID, requestKey).Scan(&id, &existingHash)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return "", errCommentUnavailable
+		}
+		if e != nil {
+			return "", e
+		}
+		if !bytes.Equal(existingHash, requestHash) {
+			return "", errIdempotencyConflict
+		}
+		return id, nil
+	}
 	if errors.Is(e, pgx.ErrNoRows) {
 		return "", errCommentUnavailable
 	}
