@@ -110,16 +110,24 @@ func out(w http.ResponseWriter, v any) {
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,c.visibility,m.role FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.account_id=$1::uuid ORDER BY m.joined_at DESC LIMIT 100", auth.Current(r).ID)
+	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,c.visibility,m.role,m.last_visited_at FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.account_id=$1::uuid ORDER BY m.last_visited_at DESC NULLS LAST,m.joined_at DESC LIMIT 100", auth.Current(r).ID)
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
 	}
 	defer rows.Close()
-	v := make([]item, 0)
+	type membership struct {
+		ID            string     `json:"id"`
+		Name          string     `json:"name"`
+		Slug          string     `json:"slug"`
+		Visibility    string     `json:"visibility"`
+		Role          string     `json:"role"`
+		LastVisitedAt *time.Time `json:"last_visited_at"`
+	}
+	v := make([]membership, 0)
 	for rows.Next() {
-		var x item
-		if rows.Scan(&x.ID, &x.Name, &x.Slug, &x.Visibility, &x.Role) != nil {
+		var x membership
+		if rows.Scan(&x.ID, &x.Name, &x.Slug, &x.Visibility, &x.Role, &x.LastVisitedAt) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
@@ -232,6 +240,10 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if !s.member(ctx, r.PathValue("id"), auth.Current(r).ID) {
 		http.Error(w, "unavailable", 404)
+		return
+	}
+	if _, e := s.DB.Exec(ctx, "UPDATE memberships SET last_visited_at=now() WHERE community_id=$1::uuid AND account_id=$2::uuid", r.PathValue("id"), auth.Current(r).ID); e != nil {
+		http.Error(w, "unavailable", 503)
 		return
 	}
 	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
