@@ -39,6 +39,7 @@ class _HomePageState extends State<HomePage> {
   String? error;
   String? dailyError;
   late String displayName;
+  int selectedTab = 0;
   @override
   void initState() {
     super.initState();
@@ -152,17 +153,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Mis comunidades'),
+      title: Text(selectedTab == 0 ? 'Mis comunidades' : 'Explorar'),
       actions: [
         IconButton(onPressed: editProfile, tooltip: 'Editar perfil', icon: const Icon(Icons.person_outline)),
-        IconButton(
-          onPressed: () => Navigator.push(
-            context,
-            aminoRoute('/communities/discover', DiscoverPage(api: widget.api)),
-          ),
-          tooltip: 'Explorar',
-          icon: const Icon(Icons.explore_outlined),
-        ),
         IconButton(
           onPressed: widget.logout,
           tooltip: 'Cerrar sesión',
@@ -170,14 +163,17 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
     ),
-    floatingActionButton: FloatingActionButton.extended(
+    floatingActionButton: selectedTab == 0 ? FloatingActionButton.extended(
       onPressed: create,
       icon: const Icon(Icons.add),
       label: const Text('Crear'),
-    ),
-    body: RefreshIndicator(
-      onRefresh: refresh,
-      child: ListView(
+    ) : null,
+    body: IndexedStack(
+      index: selectedTab,
+      children: [
+        RefreshIndicator(
+          onRefresh: refresh,
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(
           Spacing.medium,
           Spacing.medium,
@@ -236,7 +232,21 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
         ],
-      ),
+          ),
+        ),
+        DiscoverPage(api: widget.api, embedded: true),
+      ],
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: selectedTab,
+      onDestinationSelected: (index) {
+        setState(() => selectedTab = index);
+        if (index == 0) refresh();
+      },
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.people_outline), label: 'Comunidades'),
+        NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'Explorar'),
+      ],
     ),
   );
 }
@@ -639,8 +649,9 @@ class _CommentsPageState extends State<CommentsPage> {
 }
 
 class DiscoverPage extends StatefulWidget {
-  const DiscoverPage({super.key, required this.api});
+  const DiscoverPage({super.key, required this.api, this.embedded = false});
   final AuthApi api;
+  final bool embedded;
   @override
   State<DiscoverPage> createState() => _DiscoverPageState();
 }
@@ -701,9 +712,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Explorar comunidades')),
-    body: Column(
+  Widget build(BuildContext context) {
+    final content = Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(Spacing.medium),
@@ -751,6 +761,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
         ),
       ],
-    ),
-  );
+    );
+    return widget.embedded
+        ? content
+        : Scaffold(appBar: AppBar(title: const Text('Explorar comunidades')), body: content);
+  }
 }
