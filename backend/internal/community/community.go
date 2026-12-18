@@ -61,6 +61,26 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("GET /v1/posts/{id}/comments", authed(http.HandlerFunc(s.comments)))
 	m.Handle("POST /v1/posts/{id}/comments", authed(http.HandlerFunc(s.comment)))
 }
+
+func (s *Service) alias(w http.ResponseWriter, r *http.Request) {
+	request, ok := parseAlias(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	accountID := auth.Current(r).ID
+	err := s.saveAlias(ctx, request.CommunityID, accountID, request.Alias)
+	if errors.Is(err, errAliasUnavailable) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	out(w, map[string]string{"community_id": request.CommunityID, "alias": request.Alias})
+}
 func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(q) > 80 {
