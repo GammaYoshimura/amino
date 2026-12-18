@@ -12,3 +12,9 @@ Validar la huella ED25519 desde la consola del proveedor antes del primer acceso
 | Resto | Sin entrada pública. Verificar reglas de red de IPv4 e IPv6 antes de exponer servicios. |
 
 Para registrar la capacidad usa `ssh amino 'sh -s' < ops/capacity.sh` desde una shell POSIX. El inventario omite identificadores. Si se pierde el acceso durante un cambio, usar la sesión de reserva para revertirlo y repetir la conexión. Si ambas sesiones fallan, recuperar desde la consola del proveedor. Revisar la huella después de una reinstalación.
+
+## Migraciones
+
+La suma guardada corresponde a los bytes exactos del archivo versionado en Git, con saltos LF. Al preparar un despliegue desde Windows, extraer la migración del commit con `git show COMMIT:backend/migrations/001_accounts.sql` y transferir esos bytes, sin convertir finales de línea. Antes de ejecutar la migración, comparar su SHA-256 con el blob extraído. El ejecutor impide repetir versiones alteradas y aplica todas las pendientes dentro de una transacción con bloqueo.
+
+En la primera instalación se corrigió la suma registrada tras comprobar que el único cambio entre el archivo instalado y el blob era CRLF a LF. La migración no se volvió a ejecutar y la tabla no se modificó.
