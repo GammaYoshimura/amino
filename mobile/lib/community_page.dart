@@ -415,7 +415,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         DiscoverPage(api: widget.api, embedded: true),
-        RecentPage(api: widget.api),
+        RecentPage(api: widget.api, isSelected: selectedTab == 2),
       ],
     ),
     bottomNavigationBar: NavigationBar(
@@ -440,8 +440,9 @@ class _HomePageState extends State<HomePage> {
 }
 
 class RecentPage extends StatefulWidget {
-  const RecentPage({super.key, required this.api});
+  const RecentPage({super.key, required this.api, required this.isSelected});
   final AuthApi api;
+  final bool isSelected;
 
   @override
   State<RecentPage> createState() => _RecentPageState();
@@ -456,6 +457,12 @@ class _RecentPageState extends State<RecentPage> {
   void initState() {
     super.initState();
     refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant RecentPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isSelected && !oldWidget.isSelected) refresh();
   }
 
   Future<void> refresh() async {
