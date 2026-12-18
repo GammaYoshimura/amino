@@ -9,6 +9,12 @@ import 'theme.dart';
 dynamic value(Map<String, dynamic> item, String key) =>
     item[key] ?? item[key[0].toUpperCase() + key.substring(1)];
 
+Route<void> aminoRoute(String name, Widget page) => MaterialPageRoute<void>(
+  settings: RouteSettings(name: name),
+  maintainState: true,
+  builder: (_) => page,
+);
+
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -151,7 +157,7 @@ class _HomePageState extends State<HomePage> {
         IconButton(
           onPressed: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => DiscoverPage(api: widget.api)),
+            aminoRoute('/communities/discover', DiscoverPage(api: widget.api)),
           ),
           tooltip: 'Explorar',
           icon: const Icon(Icons.explore_outlined),
@@ -234,10 +240,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          FeedPage(api: widget.api, community: item),
-                    ),
+                    aminoRoute('/communities/feed', FeedPage(api: widget.api, community: item)),
                   ),
                 ),
               ),
@@ -338,9 +341,7 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> showComments(Map<String, dynamic> post) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => CommentsPage(api: widget.api, post: post),
-      ),
+      aminoRoute('/posts/comments', CommentsPage(api: widget.api, post: post)),
     );
   }
 
@@ -352,8 +353,8 @@ class _FeedPageState extends State<FeedPage> {
         IconButton(
           tooltip: 'Salas de chat',
           icon: const Icon(Icons.forum_outlined),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => ChatsPage(api: widget.api, community: widget.community),
+          onPressed: () => Navigator.push(context, aminoRoute(
+            '/communities/chats', ChatsPage(api: widget.api, community: widget.community),
           )),
         ),
       ],
@@ -468,7 +469,7 @@ class _ChatsPageState extends State<ChatsPage> {
       padding: const EdgeInsets.all(Spacing.medium),
       children: [if (loading) const LinearProgressIndicator(), if (error != null) ListTile(title: Text(error!)),
         if (!loading && chats.isEmpty && error == null) const Padding(padding: EdgeInsets.all(Spacing.large), child: Text('Aún no hay salas. Crea la primera.', textAlign: TextAlign.center)),
-        for (final item in chats) if (item is Map<String, dynamic>) Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.forum)), title: Text(value(item, 'name') as String? ?? 'Sala'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatRoomPage(api: widget.api, chat: item))))),
+        for (final item in chats) if (item is Map<String, dynamic>) Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.forum)), title: Text(value(item, 'name') as String? ?? 'Sala'), onTap: () => Navigator.push(context, aminoRoute('/chat/room', ChatRoomPage(api: widget.api, chat: item))))),
       ],
     )),
   );
