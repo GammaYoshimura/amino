@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
- "encoding/json"
- "github.com/jackc/pgx/v5/pgxpool"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"log"
 	"net/http"
 	"net/netip"
@@ -14,10 +14,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/GammaYoshimura/amino/backend/internal/auth"
+	"github.com/GammaYoshimura/amino/backend/internal/chat"
+	"github.com/GammaYoshimura/amino/backend/internal/checkin"
+	"github.com/GammaYoshimura/amino/backend/internal/community"
 	"github.com/GammaYoshimura/amino/backend/internal/database"
- "github.com/GammaYoshimura/amino/backend/internal/auth"
- "github.com/GammaYoshimura/amino/backend/internal/community"
- "github.com/GammaYoshimura/amino/backend/internal/chat"
 )
 
 // Nginx terminates TLS. Never expose the application listener directly.
@@ -30,16 +31,17 @@ func server(addr string, ping func(context.Context) error, pool *pgxpool.Pool) (
 		return nil, errors.New("AMINO_ADDR must specify a loopback IP and a nonzero port")
 	}
 	mux := http.NewServeMux()
- service:=auth.New(pool)
- community.Register(mux,pool,service.Authenticate)
- chat.Register(mux,pool,service.Authenticate)
- mux.HandleFunc("POST /auth/register", service.Register)
- mux.HandleFunc("POST /auth/login", service.Login)
- mux.Handle("POST /auth/logout",service.Authenticate(http.HandlerFunc(service.Logout)))
- mux.Handle("GET /auth/me",service.Authenticate(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-  w.Header().Set("Content-Type","application/json")
-  _=json.NewEncoder(w).Encode(auth.Current(r))
- })))
+	service := auth.New(pool)
+	community.Register(mux, pool, service.Authenticate)
+	chat.Register(mux, pool, service.Authenticate)
+	checkin.Register(mux, pool, service.Authenticate)
+	mux.HandleFunc("POST /auth/register", service.Register)
+	mux.HandleFunc("POST /auth/login", service.Login)
+	mux.Handle("POST /auth/logout", service.Authenticate(http.HandlerFunc(service.Logout)))
+	mux.Handle("GET /auth/me", service.Authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(auth.Current(r))
+	})))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if ping == nil || ping(r.Context()) != nil {
@@ -95,4 +97,3 @@ func main() {
 		log.Fatal(err)
 	}
 }
-
