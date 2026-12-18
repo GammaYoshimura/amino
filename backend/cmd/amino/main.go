@@ -17,6 +17,7 @@ import (
 	"github.com/GammaYoshimura/amino/backend/internal/database"
  "github.com/GammaYoshimura/amino/backend/internal/auth"
  "github.com/GammaYoshimura/amino/backend/internal/community"
+ "github.com/GammaYoshimura/amino/backend/internal/chat"
 )
 
 // Nginx terminates TLS. Never expose the application listener directly.
@@ -31,6 +32,7 @@ func server(addr string, ping func(context.Context) error, pool *pgxpool.Pool) (
 	mux := http.NewServeMux()
  service:=auth.New(pool)
  community.Register(mux,pool,service.Authenticate)
+ chat.Register(mux,pool,service.Authenticate)
  mux.HandleFunc("POST /auth/register", service.Register)
  mux.HandleFunc("POST /auth/login", service.Login)
  mux.Handle("POST /auth/logout",service.Authenticate(http.HandlerFunc(service.Logout)))

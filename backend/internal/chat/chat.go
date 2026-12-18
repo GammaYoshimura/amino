@@ -1,0 +1,273 @@
+package chat
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/GammaYoshimura/amino/backend/internal/auth"
+	"github.com/gorilla/websocket"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Service struct {
+	DB  *pgxpool.Pool
+	hub *Hub
+}
+type message struct {
+	ID        int64
+	Body      string
+	Author    string
+	CreatedAt time.Time
+}
+type event struct {
+	ID        int64
+	Body      string
+	Author    string
+	CreatedAt time.Time
+}
+type client struct {
+	conn *websocket.Conn
+	send chan event
+	hub  *Hub
+}
+type Hub struct {
+	mu    sync.RWMutex
+	rooms map[string]map[*client]bool
+}
+
+func New(db *pgxpool.Pool) *Service {
+	return &Service{DB: db, hub: &Hub{rooms: make(map[string]map[*client]bool)}}
+}
+func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http.Handler) {
+	s := New(db)
+	m.Handle("GET /v1/chats", authed(http.HandlerFunc(s.list)))
+	m.Handle("POST /v1/chats", authed(http.HandlerFunc(s.create)))
+	m.Handle("POST /v1/chats/{id}/join", authed(http.HandlerFunc(s.join)))
+	m.Handle("GET /v1/chats/{id}/messages", authed(http.HandlerFunc(s.history)))
+	m.Handle("GET /ws", authed(http.HandlerFunc(s.socket)))
+}
+func (s *Service) list(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.community_id FROM chats c JOIN memberships cm ON cm.community_id=c.community_id AND cm.account_id=$1::uuid WHERE ($2='' OR c.community_id=$2::uuid) ORDER BY c.created_at DESC LIMIT 100", auth.Current(r).ID, r.URL.Query().Get("community_id"))
+	if e != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	defer rows.Close()
+	type item struct {
+		ID          string
+		Name        string
+		CommunityID string
+	}
+	out := make([]item, 0)
+	for rows.Next() {
+		var v item
+		if rows.Scan(&v.ID, &v.Name, &v.CommunityID) != nil {
+			http.Error(w, "unavailable", 503)
+			return
+		}
+		out = append(out, v)
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+func (s *Service) create(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CommunityID string `json:"community_id"`
+		Name        string `json:"name"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if d.Decode(&in) != nil {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if len(in.Name) < 2 || len(in.Name) > 60 {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	tx, e := s.DB.Begin(ctx)
+	if e != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	defer tx.Rollback(ctx)
+	var id string
+	e = tx.QueryRow(ctx, "INSERT INTO chats(community_id,name,created_by) SELECT community_id,$2,$3::uuid FROM memberships WHERE community_id=$1::uuid AND account_id=$3::uuid RETURNING id", in.CommunityID, in.Name, auth.Current(r).ID).Scan(&id)
+	if e != nil {
+		http.Error(w, "unavailable", 404)
+		return
+	}
+	_, e = tx.Exec(ctx, "INSERT INTO chat_members(chat_id,account_id) VALUES($1::uuid,$2::uuid)", id, auth.Current(r).ID)
+	if e != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	if tx.Commit(ctx) != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": id, "name": in.Name})
+}
+func (s *Service) join(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	tag, e := s.DB.Exec(ctx, "INSERT INTO chat_members(chat_id,account_id) SELECT c.id,$2::uuid FROM chats c JOIN memberships m ON m.community_id=c.community_id AND m.account_id=$2::uuid WHERE c.id=$1::uuid ON CONFLICT DO NOTHING", r.PathValue("id"), auth.Current(r).ID)
+	if e != nil {
+		http.Error(w, "unavailable", 404)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		var ok bool
+		if s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM chat_members cm JOIN chats c ON c.id=cm.chat_id JOIN memberships m ON m.community_id=c.community_id AND m.account_id=cm.account_id WHERE cm.chat_id=$1::uuid AND cm.account_id=$2::uuid)", r.PathValue("id"), auth.Current(r).ID).Scan(&ok) != nil || !ok {
+			http.Error(w, "unavailable", 404)
+			return
+		}
+	}
+	w.WriteHeader(204)
+}
+func (s *Service) history(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	var ok bool
+	if s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM chat_members cm JOIN chats c ON c.id=cm.chat_id JOIN memberships ms ON ms.community_id=c.community_id AND ms.account_id=cm.account_id WHERE cm.chat_id=$1::uuid AND cm.account_id=$2::uuid)", r.PathValue("id"), auth.Current(r).ID).Scan(&ok) != nil || !ok {
+		http.Error(w, "unavailable", 404)
+		return
+	}
+	rows, e := s.DB.Query(ctx, "SELECT m.id,m.body,'Miembro-'||substr(a.id::text,1,6),m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50", r.PathValue("id"))
+	if e != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	defer rows.Close()
+	out := make([]message, 0)
+	for rows.Next() {
+		var v message
+		if rows.Scan(&v.ID, &v.Body, &v.Author, &v.CreatedAt) != nil {
+			http.Error(w, "unavailable", 503)
+			return
+		}
+		out = append(out, v)
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+func (h *Hub) add(room string, c *client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.rooms[room] == nil {
+		h.rooms[room] = make(map[*client]bool)
+	}
+	h.rooms[room][c] = true
+}
+func (h *Hub) remove(room string, c *client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.rooms[room], c)
+	if len(h.rooms[room]) == 0 {
+		delete(h.rooms, room)
+	}
+	close(c.send)
+}
+func (h *Hub) broadcast(room string, e event) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for c := range h.rooms[room] {
+		select {
+		case c.send <- e:
+		default:
+		}
+	}
+}
+func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
+	room := r.URL.Query().Get("chat_id")
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	var ok bool
+	err := s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM chat_members cm JOIN chats c ON c.id=cm.chat_id JOIN memberships m ON m.community_id=c.community_id AND m.account_id=cm.account_id WHERE cm.chat_id=$1::uuid AND cm.account_id=$2::uuid)", room, auth.Current(r).ID).Scan(&ok)
+	cancel()
+	if err != nil || !ok {
+		http.Error(w, "unavailable", 404)
+		return
+	}
+	up := websocket.Upgrader{CheckOrigin: func(r *http.Request) bool {
+		o := r.Header.Get("Origin")
+		return o == "" || o == "https://amino.albertosolar.me"
+	}, HandshakeTimeout: 5 * time.Second}
+	conn, err := up.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	c := &client{conn: conn, send: make(chan event, 32), hub: s.hub}
+	s.hub.add(room, c)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(25 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case e, ok := <-c.send:
+				if !ok {
+					return
+				}
+				conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+				if conn.WriteJSON(e) != nil {
+					return
+				}
+			case <-ticker.C:
+				conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+				if conn.WriteMessage(websocket.PingMessage, nil) != nil {
+					return
+				}
+			}
+		}
+	}()
+	defer func() { s.hub.remove(room, c); conn.Close(); <-done }()
+	conn.SetReadLimit(4096)
+	conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	conn.SetPongHandler(func(string) error { conn.SetReadDeadline(time.Now().Add(60 * time.Second)); return nil })
+	lastMessage := time.Time{}
+	for {
+		var in struct {
+			Body string `json:"body"`
+		}
+		if conn.ReadJSON(&in) != nil {
+			return
+		}
+		in.Body = strings.TrimSpace(in.Body)
+		if len(in.Body) < 1 || len(in.Body) > 2000 {
+			return
+		}
+		if time.Since(lastMessage) < 500*time.Millisecond {
+			return
+		}
+		lastMessage = time.Now()
+		ctx, cancel = context.WithTimeout(r.Context(), 4*time.Second)
+		var e event
+		err = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, auth.Current(r).ID, in.Body).Scan(&e.ID, &e.Body, &e.CreatedAt)
+		cancel()
+		if err != nil {
+			return
+		}
+		e.Author = "Miembro-" + auth.Current(r).ID[:6]
+		s.hub.broadcast(room, e)
+	}
+}
