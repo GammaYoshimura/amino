@@ -6,5 +6,6 @@
 *.txt text eol=lf
 *.dart text eol=lf
 *.go text eol=lf
+backend/migrations/*.sql text eol=lf
 *.png binary
 .githooks/* text eol=lf
