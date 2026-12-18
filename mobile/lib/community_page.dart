@@ -39,7 +39,7 @@ class _HomePageState extends State<HomePage> {
   String? error;
   String? dailyError;
   late String displayName;
-  int selectedTab = 0;
+  int selectedTab = 2;
   @override
   void initState() {
     super.initState();
@@ -291,7 +291,11 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(selectedTab == 0 ? 'Mis comunidades' : 'Explorar'),
+      title: Text(switch (selectedTab) {
+        0 => 'Mis comunidades',
+        1 => 'Explorar',
+        _ => 'Inicio',
+      }),
       actions: [
         IconButton(
           onPressed: editProfile,
@@ -411,6 +415,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         DiscoverPage(api: widget.api, embedded: true),
+        RecentPage(api: widget.api),
       ],
     ),
     bottomNavigationBar: NavigationBar(
@@ -428,6 +433,105 @@ class _HomePageState extends State<HomePage> {
           icon: Icon(Icons.explore_outlined),
           label: 'Explorar',
         ),
+        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Inicio'),
+      ],
+    ),
+  );
+}
+
+class RecentPage extends StatefulWidget {
+  const RecentPage({super.key, required this.api});
+  final AuthApi api;
+
+  @override
+  State<RecentPage> createState() => _RecentPageState();
+}
+
+class _RecentPageState extends State<RecentPage> {
+  List<dynamic> posts = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.recentPosts();
+      if (mounted) {
+        setState(() {
+          posts = result;
+          loading = false;
+        });
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: refresh,
+    child: ListView(
+      padding: const EdgeInsets.all(Spacing.medium),
+      children: [
+        AsyncStateBanner(
+          loading: loading,
+          error: error,
+          empty: posts.isEmpty,
+          emptyMessage: 'Todavía no hay publicaciones en tus comunidades.',
+          onRetry: refresh,
+        ),
+        for (final item in posts)
+          if (item is Map<String, dynamic>)
+            Card(
+              child: ListTile(
+                isThreeLine: true,
+                leading: const CircleAvatar(
+                  child: Icon(Icons.article_outlined),
+                ),
+                title: Text(value(item, 'title') as String? ?? ''),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${value(item, 'community_name') ?? 'Comunidad'} · ${value(item, 'author') ?? 'Miembro'}',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                    Text(
+                      value(item, 'body') as String? ?? '',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  aminoRoute(
+                    '/communities/feed',
+                    FeedPage(
+                      api: widget.api,
+                      community: {
+                        'id': value(item, 'community_id'),
+                        'name': value(item, 'community_name'),
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
       ],
     ),
   );
