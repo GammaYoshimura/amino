@@ -959,6 +959,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   StreamSubscription<dynamic>? subscription;
   bool loading = true;
   String? error;
+  String? pendingNonce;
+  String? pendingBody;
   String get chatId => value(widget.chat, 'id') as String;
   @override
   void initState() {
@@ -1047,13 +1049,34 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         int.tryParse(value(b, 'id')?.toString() ?? '') ?? 0,
       ),
     );
+    final nonce = value(item, 'nonce')?.toString();
+    if (nonce != null && nonce == pendingNonce) {
+      final sentBody = pendingBody;
+      pendingNonce = null;
+      pendingBody = null;
+      if (sentBody != null && input.text.trim() == sentBody) input.clear();
+      error = null;
+    }
+  }
+
+  void _sendPending() {
+    final nonce = pendingNonce;
+    final body = pendingBody;
+    if (nonce == null || body == null || socket == null) return;
+    try {
+      widget.api.sendChatMessage(socket!, body, nonce);
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
   }
 
   Future<void> send() async {
     final body = input.text.trim();
-    if (body.isEmpty || socket?.readyState != WebSocket.open) return;
-    socket!.add(jsonEncode({'body': body}));
-    input.clear();
+    if (body.isEmpty || pendingNonce != null) return;
+    pendingBody = body;
+    pendingNonce = widget.api.newIdempotencyKey();
+    _sendPending();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -1117,6 +1140,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 Expanded(
                   child: TextField(
                     controller: input,
+                    enabled: pendingNonce == null,
                     maxLength: 2000,
                     minLines: 1,
                     maxLines: 4,
@@ -1126,7 +1150,15 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     ),
                   ),
                 ),
-                IconButton(onPressed: send, icon: const Icon(Icons.send)),
+                IconButton(
+                  onPressed: pendingNonce == null ? send : null,
+                  icon: pendingNonce == null
+                      ? const Icon(Icons.send)
+                      : const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                ),
               ],
             ),
           ),
