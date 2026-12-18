@@ -1,0 +1,186 @@
+1 B2 comunidades Crear comunidad|nombre, slug, visibilidad|slug ocupado|comunidad pública o privada según selección y fundador líder
+1 B1 ingreso Unirse a comunidad pública|comunidad, usuario|comunidad privada|membresía activa|comunidades
+1 A1 mis-comunidades Consultar mis comunidades|última visita, nombre|membresía revocada|tarjeta que abre la comunidad correcta|ingreso
+1 C2 publicar Publicar texto|título, cuerpo|cuerpo vacío|entrada visible para miembros|ingreso
+1 B2 recientes Leer feed reciente|fecha, autor|post eliminado|entradas ordenadas por fecha e ID|publicar
+1 C1 detalle Leer publicación|autor, cuerpo|post de otra comunidad privada|texto íntegro y autor correcto|recientes
+1 C1 comentarios Comentar publicación|post, texto|comentarios cerrados|comentario vinculado al post|detalle
+1 C1 hilo Consultar comentarios|fecha, texto|comentario oculto|hilo cronológico sin duplicados|comentarios
+1 D1 salas Crear sala pública|nombre, comunidad|usuario sin membresía|sala con anfitrión|ingreso
+1 D1 directorio Leer salas públicas|nombre, participantes|sala privada|lista de salas accesibles|salas
+1 D1 entrar Entrar en sala|sala, miembro|miembro expulsado|participante activo|directorio
+1 D2 mensajes Enviar texto en sala|sala, texto, nonce|usuario ajeno a la sala|mensaje persistido con secuencia|entrar
+1 D2 historial Leer historial de sala|secuencia, mensaje|mensaje de sala distinta|página anterior sin saltos|mensajes
+2 A5 sesiones Revocar sesión|dispositivo, sesión|sesión ajena|token rechazado al siguiente acceso
+2 A5 recuperar Solicitar recuperación|correo, caducidad|correo desconocido|respuesta genérica sin revelar cuentas
+2 A5 clave Cambiar contraseña con código|código, contraseña|código ya consumido|contraseña renovada y sesiones invalidadas|recuperar sesiones
+2 A5 vincular Vincular correo verificado|correo, código|código vencido|correo confirmado en cuenta actual|recuperar
+2 E1 alias Editar perfil local|alias, comunidad|alias reservado|alias independiente del perfil global|ingreso
+2 E1 bio Guardar biografía local|bio, idioma|bio demasiado larga|biografía limitada a una comunidad|alias
+2 E1 perfil Leer ficha de miembro|alias, bio|perfil de comunidad inaccesible|datos locales del miembro seleccionado|bio
+2 B1 miembros Consultar directorio de miembros|alias, fecha de alta|cuenta desactivada|miembros activos por alias|perfil
+2 C2 editar Editar publicación|versión, cuerpo|versión obsoleta|nueva revisión sin perder comentarios|publicar
+2 C2 borrar Eliminar publicación propia|post, autor|post ajeno|entrada retirada de feed y detalle|detalle
+2 C1 responder Responder comentario|padre, texto|padre de otro post|respuesta bajo el comentario elegido|hilo
+2 C1 retirar Eliminar comentario propio|comentario, autor|autor distinto|marcador de borrado que conserva respuestas|responder
+2 D1 unidas Consultar salas unidas|último mensaje, sala|participación finalizada|salas por actividad reciente|mensajes
+2 D1 salir-sala Abandonar sala|sala, participante|único anfitrión sin sucesor|suscripción cancelada|unidas
+2 D2 lectura Marcar mensajes leídos|sala, secuencia|secuencia futura|contador reducido hasta la marca|historial
+2 D4 bloqueo Bloquear usuario|destino, cuenta|autobloqueo|contacto directo impedido
+2 D4 desbloqueo Desbloquear usuario|destino, bloqueo|bloqueo de otra cuenta|contacto permitido según privacidad|bloqueo
+2 F2 curadores Nombrar curador|miembro, comunidad|solicitante sin liderazgo|permisos de curación activos|miembros
+2 F1 reportar Reportar publicación|post, motivo|post fuera del ámbito del miembro|reporte pendiente con referencia|detalle
+2 F1 cola Consultar bandeja de reportes|estado, antigüedad|consulta sin rol de staff|pendientes más antiguos primero|reportar curadores
+2 F1 tomar Asignarse reporte|reporte, moderador|caso ya asignado|responsable único del caso|cola
+2 F1 ocultar Deshabilitar contenido|post, justificación|curador de otra comunidad|post oculto con motivo auditable|tomar
+2 F1 registro Leer historial de moderación|actor, acción, fecha|consulta de miembro común|acciones ordenadas con fecha y responsable|ocultar
+2 F1 cerrar Resolver reporte|caso, resolución|caso cerrado|resolución registrada y caso fuera de pendientes|registro
+2 F1 strikes Aplicar advertencia|usuario, motivo|sanción contra superior|advertencia contabilizada una vez|registro
+2 F1 ban Expulsar de comunidad|usuario, causa|objetivo fundador|acceso a feed y chat revocado|strikes
+2 A4 avisos Consultar avisos del sistema|fecha, asunto|aviso ajeno|bandeja personal con estado de lectura|strikes
+2 A4 visto Marcar aviso como leído|aviso, cuenta|aviso de otra cuenta|insignia global actualizada|avisos
+2 B1 salir Abandonar comunidad|miembro, comunidad|fundador sin sucesor|comunidad retirada del inicio|mis-comunidades
+3 A2 buscar Buscar comunidades|consulta, nombre|comunidad privada|coincidencias públicas relevantes|comunidades
+3 A2 temas Consultar categorías globales|tema, idioma|categoría retirada|categorías navegables con recuento|buscar
+3 A5 intereses Guardar intereses iniciales|temas, cuenta|tema inexistente|selección recuperable al volver|temas
+3 A2 explorar Leer comunidades por interés|tema, actividad|comunidad no publicada|sugerencias del tema seleccionado|intereses
+3 A2 tendencia Consultar tendencias|ventana, miembros activos|actividad fuera de ventana|ranking por usuarios únicos|explorar
+3 A2 portada Leer carrusel editorial|posición, vigencia|destacado caducado|tarjetas en orden editorial|buscar
+3 A1 atajos Fijar acceso rápido|comunidad, posición|comunidad no unida|acceso persistente en inicio|mis-comunidades
+3 A1 preferencias Guardar ajustes globales|idioma, tema|idioma no soportado|preferencias restauradas al iniciar
+3 A3 handle Reservar identificador global|handle, cuenta|variante de mayúsculas ocupada|identificador único normalizado
+3 A3 descripcion Editar presentación global|biografía, nombre|nombre vacío|presentación compartida entre comunidades|handle
+3 A3 avatar Cambiar avatar global|archivo, recorte|imagen de formato inválido|miniatura visible en perfil|descripcion
+3 A3 global Leer perfil global|handle, comunidades visibles|membresía privada|perfil con contador público correcto|avatar
+3 A4 menciones Consultar menciones globales|origen, fecha|origen inaccesible|enlace al contenido permitido|global
+3 A4 invitacion Invitar a comunidad|destinatario, vigencia|destinatario bloqueado|invitación pendiente en bandeja|bloqueo
+3 A4 aceptar Aceptar invitación|token, cuenta|token caducado|alta única en comunidad de destino|invitacion
+3 F3 privacidad Cambiar privacidad de comunidad|modo, comunidad|modo desconocido|acceso público, privado o por aprobación|comunidades
+3 B1 solicitud Solicitar ingreso|comunidad, presentación|solicitud duplicada|petición pendiente para líderes|privacidad
+3 F3 aprobar Aprobar ingreso|solicitud, líder|petición cancelada|nuevo miembro activo|solicitud
+3 F3 denegar Rechazar ingreso|solicitud, motivo|petición resuelta|solicitante avisado sin acceso|solicitud
+3 F3 icono Configurar icono de comunidad|imagen, recorte|archivo corrupto|icono actualizado en inicio|avatar
+3 F3 banner Cambiar banner del panel|imagen, posición|imagen demasiado grande|cabecera actualizada en panel izquierdo|icono
+3 F3 color Configurar acento de comunidad|color, contraste|contraste insuficiente|tema local legible|banner
+3 F3 logo Guardar logo de comunidad|logo, variante|variante desconocida|logo correcto en tema oscuro|icono
+3 F3 lanzamiento Configurar bienvenida|imagen, saludo|imagen no disponible|pantalla inicial personalizada|logo
+3 B1 panel Leer menú lateral izquierdo|sección, rol|opción de staff sin permiso|navegación por rol con cabecera local|color curadores
+3 B3 activas Consultar chats activos|sala, última actividad|sala inaccesible|panel derecho sin perder posición del feed|unidas
+3 F2 normas Publicar normas|texto, versión|revisión desactualizada|normas vigentes con fecha|curadores
+3 F2 categorias Crear categoría de posts|nombre, orden|nombre repetido|categoría seleccionable en editor|curadores
+3 C2 clasificar Asignar categoría|post, categoría|categoría de otra comunidad|post clasificado en su comunidad|categorias
+3 B2 filtro Leer feed por categoría|categoría, fecha|post de otra categoría|solo entradas de la categoría elegida|clasificar
+3 F2 destacar Destacar publicación|post, vencimiento|post deshabilitado|entrada destacada con vigencia|ocultar
+3 F2 quitar Quitar destacado|post, destacado|destacado de otra comunidad|post conservado en recientes|destacar
+3 B2 destacados Consultar feed destacado|prioridad, fecha|destacado vencido|selección vigente por prioridad|destacar
+3 B2 fijar Fijar anuncio|post, posición|posición fuera de límite|anuncio encima del feed|normas
+3 C1 likes Dar me gusta|post, usuario|post oculto|reacción única y contador actualizado|detalle
+3 C1 unlike Retirar me gusta|post, reacción|reacción ajena|contador reducido sin valores negativos|likes
+3 C1 repost Compartir publicación|origen, comentario|origen privado externo|referencia navegable al original|detalle
+3 C2 bloques Guardar bloques enriquecidos|tipo, posición, contenido|tipo no admitido|bloques ordenados al reabrir|editar
+3 C2 fotos Insertar imagen en texto|archivo, índice|índice inválido|imagen intercalada en el bloque elegido|bloques avatar
+3 C1 fondos Personalizar fondo de post|color, imagen|imagen ajena sin permiso|fondo legible en lector|fotos
+3 C1 cabecera Guardar cabecera y pie|cabecera, pie|bloque de pie duplicado|adornos en los extremos del texto|bloques
+3 C6 galeria Publicar galería|imágenes, orden|galería vacía|post de imágenes en orden elegido|fotos
+3 C6 enlace Publicar enlace|URL, título|esquema peligroso|tarjeta con dominio y título|publicar
+3 C6 video Adjuntar vídeo externo|proveedor, identificador|proveedor no admitido|vídeo accesible desde la vista previa|enlace
+3 C3 wiki Crear ficha wiki|título, campos|campo obligatorio vacío|ficha en borrador del autor|bloques
+3 C3 enviar Enviar ficha a revisión|ficha, versión|revisión ya pendiente|propuesta en bandeja de curación|wiki
+3 F2 validar Aprobar ficha wiki|propuesta, revisión|revisión retirada|ficha publicada en catálogo|enviar
+3 C3 catalogo Buscar fichas de catálogo|texto, categoría|ficha pendiente|resultados aprobados de la comunidad|validar
+3 C3 favorito Fijar wiki en perfil|ficha, posición|ficha retirada|favorito visible en perfil local|catalogo
+3 C4 encuesta Crear encuesta simple|pregunta, opciones, cierre|opciones repetidas|encuesta abierta con fecha límite|publicar
+3 C4 votar Votar en encuesta|encuesta, opción|segundo voto del usuario|un voto sumado a la opción|encuesta
+3 C4 resultados Leer resultados de encuesta|opción, conteo|voto posterior al cierre|total igual a votos válidos|votar
+3 C4 cerrar-encuesta Cerrar encuesta|encuesta, fecha|cierre prematuro sin permiso|resultado definitivo sin nuevos votos|resultados
+3 E1 seguir Seguir miembro|perfil, seguidor|perfil bloqueado|relación local visible|perfil bloqueo
+3 E1 dejar Dejar de seguir|relación, perfil|relación de otro usuario|perfil fuera de seguidos|seguir
+3 E1 seguidores Consultar seguidores|perfil, fecha|seguidor bloqueado|seguidores locales ordenados|seguir
+3 E1 seguidos Consultar perfiles seguidos|perfil, alias|cuenta eliminada|seguidos activos de la comunidad|seguir
+3 B2 siguiendo Leer feed de seguidos|autor, fecha|autor no seguido|posts recientes de seguidos|seguidos
+3 E1 muro Escribir en muro|perfil, texto|muro cerrado|comentario en muro del destinatario|perfil
+3 E1 guardar Guardar publicación|post, cuenta|post inaccesible|marcador privado en perfil|detalle
+3 E1 guardados Consultar guardados|fecha, post|marcador ajeno|lista privada de posts disponibles|guardar
+3 E1 autor Leer posts de perfil|autor, comunidad|post de otro autor|publicaciones locales del perfil|perfil
+3 E1 retrato Personalizar avatar local|imagen, comunidad|recurso eliminado|avatar local sin cambiar el global|avatar
+3 F2 titulos Asignar título|miembro, etiqueta|etiqueta demasiado larga|distintivo en ficha local|perfil
+3 F1 deshabilitados Leer contenido deshabilitado|motivo, fecha|consulta sin permisos|piezas ocultas con motivo|ocultar
+3 F1 restaurar Restaurar contenido|post, resolución|post borrado por autor|post visible con restauración auditada|deshabilitados
+3 F1 readmitir Levantar expulsión|sanción, motivo|sanción de otra comunidad|posibilidad de nuevo ingreso|ban
+3 D1 buscar-sala Buscar salas públicas|nombre, idioma|sala archivada|salas abiertas que coinciden|directorio
+3 D2 cita Responder a mensaje|mensaje, referencia|referencia de otra sala|cita con salto al original|historial
+3 D2 nombrar Mencionar participante|mensaje, destinatario|destinatario fuera de sala|mención enlazada en bandeja|menciones
+3 D2 imagen Enviar imagen en chat|archivo, sala|imagen dañada|miniatura asociada al mensaje|avatar
+3 D2 sticker Enviar sticker|paquete, sticker|paquete no disponible|sticker visible en ambos clientes|mensajes
+3 D2 pin Fijar mensaje|mensaje, anfitrión|mensaje eliminado|mensaje destacado en cabecera de sala|historial
+3 D2 cohost Designar coanfitrión|sala, participante|usuario ajeno a la sala|controles de moderación habilitados|entrar
+3 D2 silencio Silenciar participante|miembro, duración|duración negativa|envío impedido hasta el vencimiento|cohost
+3 D2 expulsar Expulsar participante|miembro, sala|objetivo anfitrión|conexión de sala revocada|cohost
+3 D4 solicitud-dm Solicitar conversación privada|destinatario, texto|contacto bloqueado|solicitud única pendiente|bloqueo
+3 D1 peticiones Consultar solicitudes de chat|remitente, fecha|remitente bloqueado|solicitudes pendientes del destinatario|solicitud-dm
+3 D4 aceptar-dm Aceptar chat privado|petición, receptor|receptor incorrecto|conversación con dos participantes|peticiones
+3 D4 enviar-dm Enviar mensaje privado|conversación, texto|bloqueo posterior al alta|mensaje visible solo para interlocutores|aceptar-dm
+3 D4 privados Leer historial privado|cursor, secuencia|tercer usuario|mensajes privados sin solapamiento|enviar-dm
+3 D4 reporte-dm Reportar mensaje privado|mensaje, motivo|mensaje ajeno a la conversación|reporte limitado al mensaje denunciado|privados cola
+4 A4 staff Invitar al equipo de staff|rol, miembro|rol superior al propio|invitación de staff pendiente|curadores
+4 A4 rol Aceptar puesto de staff|invitación, miembro|invitación revocada|permisos del rol aceptado|staff
+4 A1 alertas Configurar notificaciones|canal, frecuencia|canal desconocido|preferencia aplicada a nuevos avisos|avisos
+4 F3 dispositivo Registrar dispositivo push|token, plataforma|token vacío|dispositivo asociado a sesión vigente|alertas
+4 F3 difusion Enviar anuncio masivo|audiencia, mensaje|emisor sin liderazgo|envío en lotes a miembros suscritos|dispositivo
+4 F3 terminos Actualizar términos locales|versión, texto|versión anterior|términos publicados con fecha|normas
+4 F3 consentimiento Aceptar términos locales|miembro, versión|versión desfasada|aceptación registrada para versión vigente|terminos
+4 F2 relevo Transferir liderazgo|sucesor, comunidad|sucesor inactivo|nuevo líder sin intervalo vacante|rol
+4 F2 destituir Retirar rol de staff|miembro, rol|último líder|permisos retirados de inmediato|rol
+4 F2 retirar-titulo Retirar título|miembro, título|título de otra comunidad|etiqueta ausente del perfil|titulos
+4 E3 checkin Registrar visita diaria|miembro, día local|segundo registro del día|un día acreditado por cuenta|perfil
+4 E3 racha Consultar racha diaria|día, zona horaria|día sin registro intermedio|días consecutivos hasta última visita válida|checkin
+4 E4 puntos Acreditar XP de visita|visita, puntos|evento ya premiado|saldo incrementado una vez|checkin
+4 E4 lectura-xp Acreditar XP de lectura|post, tiempo activo|lectura por debajo del umbral|puntos por lectura válida|puntos
+4 E4 post-xp Acreditar XP de publicación|post, autor|límite diario agotado|XP ligada al post independiente de reintentos|puntos
+4 E4 niveles Configurar niveles|umbral, nombre|umbrales duplicados|escala ordenada por XP|puntos
+4 E4 nivel Leer nivel actual|XP, umbral|puntos de otra comunidad|nivel y progreso en panel lateral|niveles panel
+4 E2 diario Consultar actividad diaria|miembro, minutos|evento anterior a 24 horas|ranking de últimas 24 horas|nivel
+4 E2 semanal Consultar actividad semanal|miembro, actividad|evento anterior a siete días|clasificación semanal con desempate estable|diario
+4 E2 constancia Leer ranking de rachas|miembro, días|racha interrumpida|clasificación por racha vigente|racha
+4 E2 fama Leer salón de la fama|miembro, XP|cuenta expulsada|líderes históricos por reputación|nivel
+4 E3 premio Reclamar premio de racha|hito, miembro|hito ya cobrado|cosmético desbloqueado una vez|racha
+4 E1 marco Equipar marco local|perfil, marco|marco sin desbloquear|marco visible solo en comunidad actual|premio retrato
+4 A3 marco-global Equipar marco global|cuenta, marco|marco exclusivamente local|marco visible en perfil global|global premio
+4 C5 quiz Crear cuestionario|título, duración|temporizador nulo|cuestionario en borrador|publicar
+4 C5 preguntas Añadir pregunta|enunciado, opciones, solución|dos soluciones correctas|pregunta con respuesta única|quiz
+4 C5 publicar-quiz Publicar cuestionario|quiz, versión|cuestionario sin preguntas|versión jugable inmutable|preguntas
+4 C5 intento Iniciar partida|quiz, jugador|partida activa duplicada|primera pregunta con vencimiento del servidor|publicar-quiz
+4 C5 respuesta Registrar respuesta|intento, opción|respuesta fuera de tiempo|acierto o fallo calculado en servidor|intento
+4 C5 puntuar Finalizar partida|intento, última pregunta|partida incompleta|puntuación final reproducible|respuesta
+4 C5 hell Activar modo difícil|intento, modo|cambio de modo a mitad de partida|partida con tiempo reducido|puntuar
+4 E2 mejores Consultar mejores puntuaciones|quiz, jugador|partida incompleta|mejor intento por jugador|puntuar
+4 E4 quiz-xp Acreditar XP de quiz|intento, puntos|intento ya recompensado|XP ligada a partida completada|puntuar puntos
+4 C4 torneo Crear encuesta eliminatoria|participantes, rondas|participante repetido|cuadro inicial con pases libres|encuesta
+4 C4 duelo Votar en enfrentamiento|duelo, candidato|candidato ajeno al duelo|voto único por enfrentamiento|torneo
+4 C4 ronda Avanzar ronda|ronda, resultados|duelo sin cerrar|ganadores emparejados en ronda siguiente|duelo
+4 C4 cuadro Leer cuadro eliminatorio|ronda, ganador|duelo de otro torneo|progreso hasta campeón final|ronda
+4 C7 album Crear álbum compartido|nombre, tema|nombre vacío|álbum navegable en carpeta|galeria
+4 C7 permisos Configurar colaboración de álbum|álbum, rol mínimo|rol inexistente|subida limitada al rol autorizado|album
+4 C7 subir Añadir imagen colaborativa|álbum, imagen|cuota agotada|imagen con crédito al colaborador|permisos
+4 C7 carpeta Consultar carpeta compartida|tema, portada|álbum privado inaccesible|álbumes con portada y recuento|subir
+4 C7 descargar Leer y descargar imagen original|imagen, versión|imagen retirada|archivo local con contenido íntegro|carpeta
+4 C7 moderar Retirar imagen de álbum|imagen, motivo|moderador sin acceso|imagen retirada y acción registrada|subir registro
+4 C3 plantilla Crear plantilla wiki|campos, tipos|campo repetido|plantilla reutilizable en fichas|wiki
+4 C3 revision Proponer revisión wiki|ficha, versión base|versión base obsoleta|revisión pendiente sin alterar original|catalogo
+4 F2 devolver Devolver propuesta wiki|propuesta, observaciones|propuesta resuelta|borrador devuelto al autor con notas|revision
+5 D3 proyeccion Crear sala de proyección|sala, fuente|fuente no permitida|sesión sincronizable sin transcodificación local|salas video
+5 D3 reproducir Iniciar reproducción compartida|sesión, posición|participante sin control|marca temporal común a los clientes|proyeccion
+5 D3 pausa Pausar reproducción|sesión, instante|orden desfasada|posición congelada en todos los clientes|reproducir
+5 D3 salto Cambiar posición compartida|sesión, segundo|posición fuera de duración|reproducción alineada al segundo elegido|pausa
+5 D3 sincronizar Consultar reloj de sala|instante, velocidad|sesión finalizada|posición compensada al reconectar|salto
+5 D3 lateral Leer chat de proyección|sala, secuencia|mensaje de otra sesión|chat lateral sin detener vídeo|proyeccion historial
+5 D3 voz Solicitar turno de voz|sesión, miembro|petición duplicada|solicitud en cola de voz|proyeccion
+5 D3 turno Conceder turno de voz|petición, duración|turno simultáneo incompatible|micrófono habilitado para un participante|voz
+5 D3 cortar Revocar turno de voz|turno, actor|actor sin permiso|transmisión detenida al revocar|turno
+5 D3 directo Iniciar directo|sala, anfitrión|aforo agotado|emisión activa con límite de asistentes|turno
+5 D3 finalizar Terminar directo|emisión, anfitrión|emisión ajena|recursos liberados y sala cerrada|directo
+5 A3 wallet Consultar cartera virtual|saldo, unidad|cartera ajena|saldo personal de puntos sin valor monetario|puntos
+5 A3 movimientos Leer movimientos de cartera|fecha, concepto|movimiento ajeno|historial conciliable con saldo|wallet
+5 C1 props Enviar propina virtual|post, cantidad|saldo insuficiente|débito y crédito atómicos sin dinero real|wallet detalle
+5 A3 tienda Canjear puntos por cosmético|artículo, precio|artículo ya adquirido|saldo reducido e inventario actualizado|wallet
+5 A3 inventario Consultar inventario cosmético|tipo, adquisición|objeto de otro usuario|cosméticos disponibles por tipo|tienda

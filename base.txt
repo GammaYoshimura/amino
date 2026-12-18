@@ -1,0 +1,40 @@
+G git Inicializar Git en main y enlazar origin|README y .gitignore sin secretos en el primer commit. El SHA remoto coincide en GammaYoshimura/amino
+UI shell Crear proyecto Android Flutter y raíz MaterialApp|La prueba de arranque muestra la pantalla inicial sin excepciones
+G go Crear módulo Go y comando del servidor|go test ./... pasa y el proceso acepta una dirección configurable
+UI tokens Definir colores, espacios y tipografía en Dart|Un widget de muestra usa los tokens en claro y oscuro
+G host Registrar preparación de Ubuntu por ssh amino|El script detecta la arquitectura y registra espacio y memoria disponibles sin volcar datos sensibles
+A auth-ui Dibujar formularios de alta e inicio de sesión|Los campos muestran errores locales y ocultan la contraseña
+G paquetes Instalar paquetes base y Go en Ubuntu|El instalador repetible deja Go compatible con go.mod y utilidades de despliegue disponibles
+UI tema Implementar ThemeExtension por comunidad|Cambiar de comunidad restaura su acento sin modificar el global
+G servicio Crear usuario de servicio y directorios de versiones|El proceso sin privilegios puede escribir solo en sus rutas de datos
+G pg Instalar PostgreSQL y crear rol y base amino|El rol de aplicación conecta por socket local sin permisos de superusuario
+A identidad Definir migración de cuentas|Se rechazan dos correos equivalentes tras normalización
+G migrar Crear ejecutor de migraciones numeradas en Go|Dos ejecuciones sobre base de prueba aplican cada versión una vez
+UI rutas Definir rutas de inicio, comunidad, post y sala|Volver desde una sala recupera la ruta de origen
+G pool Limitar conexiones de Go a PostgreSQL|Una prueba concurrente respeta el máximo configurado y cancela consultas vencidas
+B contenedor Montar Scaffold de comunidad con dos paneles|Ambos paneles abren y cierran conservando la pestaña activa
+G health Implementar GET /health y disponibilidad de base de datos|Devuelve 200 con base disponible y 503 sin exponer errores internos al desconectarla
+A hash Implementar hash de contraseñas con sal y coste calibrado|Dos hashes difieren y la verificación rechaza una contraseña errónea dentro del presupuesto de RAM
+G config Instalar configuración privada del servicio|El usuario de servicio lee la configuración y Git solo contiene la plantilla
+UI estados Crear vistas compartidas de espera, vacío y error|La acción de reintento dispara una única petición
+G compilar Compilar el binario Go para la arquitectura del host|El artefacto lleva el SHA de origen y su checksum coincide tras transferirlo
+A alta-api Crear POST /auth/register|El alta persiste solo el hash y rechaza duplicados sin crear filas parciales
+G unit Instalar unidad systemd con reinicio y límites|El servicio arranca en loopback y recupera /health tras reinicio
+G proxy Instalar Nginx y configurar amino.albertosolar.me|El virtual host reenvía /health al puerto local y conserva Upgrade para /ws
+A tokens-db Crear tabla de sesiones con expiración|La migración almacena huellas de tokens y permite revocar por sesión
+G dns Validar DNS público y acceso HTTP para ACME|A y AAAA publicados alcanzan el host previsto y la ruta de desafío responde desde fuera
+G tls Instalar Certbot y emitir certificado de Let's Encrypt|https://amino.albertosolar.me/health responde 200 con cadena válida y HTTP redirige a HTTPS
+UI http Crear cliente Dart para API HTTPS|Un servidor de prueba verifica el host, el tiempo límite y el mapeo de errores
+G renovar Activar renovación y recarga de Nginx|certbot renew --dry-run termina bien y el temporizador queda activo
+A login Implementar POST /auth/login|Credenciales válidas crean sesión y las incorrectas devuelven un error genérico
+G deploy Automatizar despliegue de una revisión por SSH|El script aplica migraciones compatibles, activa la versión por SHA y valida salud externa
+A acceso Proteger rutas Go con sesión vigente|Tokens ausentes, vencidos y revocados producen 401
+G rollback Ensayar vuelta al binario anterior en entorno aislado|Un fallo de salud recupera la versión previa con el esquema compatible
+A alta Conectar registro Flutter al backend|Una cuenta creada desde Android puede iniciar sesión
+UI seguro Guardar credenciales de sesión en almacenamiento seguro|Al reiniciar se recupera la sesión y ningún token aparece en logs
+A inicio Conectar login y redirección al inicio|Una sesión válida abre Mis comunidades y un 401 devuelve al login
+G copias Programar copias de PostgreSQL con retención limitada|Una copia se restaura en base temporal y coincide el número de cuentas de prueba
+A logout Invalidar sesión y limpiar datos locales|Tras salir, volver atrás no revela datos y el token anterior falla
+G limites Limitar intentos de autenticación en Go|Una ráfaga controlada recibe 429 y una cuenta independiente mantiene acceso
+UI pruebas Preparar pruebas de integración Flutter con dos cuentas|Dos sesiones aisladas abren la navegación sin compartir credenciales
+G logs Configurar rotación de logs y métricas básicas|Una petición se rastrea por ID sin registrar tokens ni cuerpos privados

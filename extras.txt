@@ -1,0 +1,33 @@
+1 B ingreso Implementar selector del botón +|Crear y unirse conducen a rutas distintas y cancelar conserva el inicio
+1 C publicar Conectar botón flotante al editor|Se abre con la comunidad correcta y vuelve al feed tras guardar
+1 D entrar Autenticar actualización WebSocket en Go|Solo una sesión vigente obtiene 101 en /ws
+1 G entrar Probar WSS público desde Flutter|wss://amino.albertosolar.me/ws mantiene ping y pong detrás de Nginx
+1 D mensajes Distribuir eventos de sala por WebSocket|Dos clientes reciben el mismo ID y una tercera sala no recibe nada
+1 D historial Reanudar desde última secuencia confirmada|Tras cortar la red aparecen los mensajes perdidos una sola vez
+1 UI historial Ensayar recorrido completo de Ola 1|Dos cuentas completan ingreso, publicación, comentario y chat por WSS
+2 G registro Conservar auditoría inmutable por operación de staff|El rol habitual no puede editar ni eliminar eventos registrados
+2 G recuperar Configurar salida de correo transaccional|Un buzón de prueba recibe el enlace sin filtrar códigos en los logs
+2 C editar Persistir borrador local en Flutter|Forzar cierre y abrir recupera texto por cuenta y comunidad
+2 C editar Resolver conflicto de borrador|Dos revisiones divergentes permiten conservar una copia local
+2 G lectura Medir memoria y latencia con salas concurrentes|Un informe registra usuarios, p95 y RAM sin provocar OOM en 2 GB
+2 G ban Cerrar sockets al revocar membresía|Un cliente conectado deja de recibir eventos tras la expulsión
+3 G buscar Preparar almacenamiento local de medios|Cuotas por usuario y rutas opacas impiden sobrescritura y acceso cruzado
+3 G buscar Implementar subida con límites de tamaño y tipo real|Un fichero con extensión falsa se rechaza antes de guardarse
+3 G buscar Ampliar copias de seguridad a medios|Una restauración de muestra devuelve imágenes con checksum idéntico
+3 C bloques Previsualizar borrador con el lector Flutter|El mismo árbol de bloques se muestra antes y después de publicar
+3 C bloques Migrar borradores de texto a bloques|Abrir un borrador antiguo conserva texto y saltos de línea
+3 C resultados Emitir recuentos en vivo por WSS|Un voto actualiza dos vistas abiertas sin recargar
+3 D enviar-dm Aislar canales privados en WSS|Un tercero no puede suscribirse ni recibe datos del mensaje
+3 B panel Verificar accesibilidad de ambos paneles|TalkBack anuncia secciones y el foco vuelve al control de apertura
+4 G dispositivo Configurar proveedor push con credenciales externas|Una notificación de prueba llega al dispositivo sin claves en Git
+4 C intento Sincronizar temporizador de partida Flutter|Volver desde segundo plano usa el tiempo restante del servidor
+4 E puntos Limitar acumulación automática de reputación|Repetir una acción con distintos ID no supera el tope diario
+4 G subir Verificar cuotas y limpieza de archivos huérfanos|Una subida cancelada libera espacio y conserva archivos referenciados
+5 G proyeccion Medir capacidad de señalización en el servidor|El informe fija un aforo según CPU, memoria y ancho de banda medidos
+5 D voz Implementar negociación WebRTC y permisos de micrófono|Dos dispositivos de prueba negocian audio y denegar permiso conserva el chat
+5 D turno Conectar pista de audio al turno activo|Solo se oye al titular del turno y la pista se cierra al vencer
+5 G directo Probar relevo multimedia externo bajo carga|La prueba documenta límite de conexiones y evita transcodificar en el servidor de 2 GB
+5 A wallet Definir libro de puntos virtuales y saldo inicial|El asiento inicial concilia la cartera con los puntos canjeables sin duplicarlos
+5 C props Probar dos propinas concurrentes contra el mismo saldo|La suma de saldos se conserva y ninguna cartera queda negativa
+4 C descargar Guardar la imagen descargada desde Flutter|El archivo aparece en el destino elegido en Android y se abre sin conexión
+4 C descargar Gestionar cancelación y espacio insuficiente|La descarga interrumpida elimina el archivo parcial y permite reintentar
