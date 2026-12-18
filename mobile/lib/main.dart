@@ -64,6 +64,7 @@ class _AminoAppState extends State<AminoApp> {
           )
         : HomePage(
             identity: identity!,
+            api: api,
             logout: () async {
               await api.logout();
               if (mounted) setState(() => identity = null);

@@ -100,6 +100,14 @@ class _HomePageState extends State<HomePage> {
       title: const Text('Mis comunidades'),
       actions: [
         IconButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => DiscoverPage(api: widget.api)),
+          ),
+          tooltip: 'Explorar',
+          icon: const Icon(Icons.explore_outlined),
+        ),
+        IconButton(
           onPressed: widget.logout,
           tooltip: 'Cerrar sesión',
           icon: const Icon(Icons.logout),
@@ -434,6 +442,123 @@ class _CommentsPageState extends State<CommentsPage> {
                 IconButton(onPressed: send, icon: const Icon(Icons.send)),
               ],
             ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class DiscoverPage extends StatefulWidget {
+  const DiscoverPage({super.key, required this.api});
+  final AuthApi api;
+  @override
+  State<DiscoverPage> createState() => _DiscoverPageState();
+}
+
+class _DiscoverPageState extends State<DiscoverPage> {
+  final query = TextEditingController();
+  List<dynamic> results = [];
+  String? error;
+  bool loading = false;
+
+  Future<void> search() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final found = await widget.api.discover(query.text);
+      if (mounted)
+        setState(() {
+          results = found;
+          loading = false;
+        });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+    }
+  }
+
+  Future<void> join(Map<String, dynamic> item) async {
+    try {
+      await widget.api.joinCommunity(value(item, 'id') as String);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Te has unido a ' +
+                  (value(item, 'name') as String? ?? 'la comunidad'),
+            ),
+          ),
+        );
+        await search();
+      }
+    } on AuthException catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Explorar comunidades')),
+    body: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(Spacing.medium),
+          child: TextField(
+            controller: query,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => search(),
+            decoration: InputDecoration(
+              labelText: 'Buscar comunidades',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                onPressed: search,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ),
+          ),
+        ),
+        if (loading) const LinearProgressIndicator(),
+        if (error != null)
+          Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final item in results)
+                if (item is Map<String, dynamic>)
+                  ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.people_outline),
+                    ),
+                    title: Text(value(item, 'name') as String? ?? ''),
+                    subtitle: Text(
+                      (value(item, 'members') ?? 0).toString() +
+                          ' miembros · amino/' +
+                          (value(item, 'slug') ?? '').toString(),
+                    ),
+                    trailing: FilledButton(
+                      onPressed: () => join(item),
+                      child: const Text('Unirme'),
+                    ),
+                  ),
+            ],
           ),
         ),
       ],

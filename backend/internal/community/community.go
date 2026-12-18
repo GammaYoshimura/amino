@@ -19,12 +19,24 @@ type item struct{ID string;Name string;Slug string;Visibility string;Role string
 func Register(m *http.ServeMux,db *pgxpool.Pool,authed func(http.Handler)http.Handler){
  s:=&Service{DB:db}
  m.Handle("GET /v1/communities",authed(http.HandlerFunc(s.list)))
+ m.Handle("GET /v1/discover",authed(http.HandlerFunc(s.discover)))
  m.Handle("POST /v1/communities",authed(http.HandlerFunc(s.create)))
  m.Handle("POST /v1/communities/{id}/join",authed(http.HandlerFunc(s.join)))
  m.Handle("GET /v1/communities/{id}/posts",authed(http.HandlerFunc(s.feed)))
  m.Handle("POST /v1/communities/{id}/posts",authed(http.HandlerFunc(s.post)))
  m.Handle("GET /v1/posts/{id}/comments",authed(http.HandlerFunc(s.comments)))
  m.Handle("POST /v1/posts/{id}/comments",authed(http.HandlerFunc(s.comment)))
+}
+func (s *Service) discover(w http.ResponseWriter,r *http.Request){
+ q:=strings.TrimSpace(r.URL.Query().Get("q"))
+ if len(q)>80 {http.Error(w,"invalid request",400);return}
+ ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second);defer cancel()
+ rows,err:=s.DB.Query(ctx,"SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id) FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || replace(replace(replace($2,'\\\\','\\\\\\\\'),'%','\\\\%'),'_','\\\\_') || '%' OR c.slug ILIKE '%' || replace(replace(replace($2,'\\\\','\\\\\\\\'),'%','\\\\%'),'_','\\\\_') || '%') ORDER BY c.created_at DESC LIMIT 50",auth.Current(r).ID,q)
+ if err!=nil{http.Error(w,"unavailable",503);return};defer rows.Close()
+ type result struct{ID string ` + "`json:\"id\"`" + `;Name string ` + "`json:\"name\"`" + `;Slug string ` + "`json:\"slug\"`" + `;Members int64 ` + "`json:\"members\"`" + `}
+ values:=make([]result,0)
+ for rows.Next(){var v result;if rows.Scan(&v.ID,&v.Name,&v.Slug,&v.Members)!=nil{http.Error(w,"unavailable",503);return};values=append(values,v)}
+ out(w,values)
 }
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxBytesReader(w,r.Body,16384);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if d.Decode(v)!=nil{http.Error(w,"invalid request",400);return false};return true}
 func out(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");w.Header().Set("Cache-Control","no-store");_=json.NewEncoder(w).Encode(v)}
