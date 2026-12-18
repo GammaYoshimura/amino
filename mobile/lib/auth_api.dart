@@ -100,6 +100,9 @@ class AuthApi {
   Future<Map<String, dynamic>> me() async =>
       (await _send('/auth/me')) as Map<String, dynamic>;
 
+  Future<Map<String, dynamic>> updateDisplayName(String displayName) async =>
+      (await _send('/auth/profile', method: 'PATCH', body: {'display_name': displayName})) as Map<String, dynamic>;
+
   Future<List<dynamic>> communities() async =>
       (await _send('/v1/communities')) as List<dynamic>;
 

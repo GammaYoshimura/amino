@@ -31,11 +31,31 @@ class _HomePageState extends State<HomePage> {
   bool claiming = false;
   String? error;
   String? dailyError;
+  late String displayName;
   @override
   void initState() {
     super.initState();
+    displayName = widget.identity['DisplayName'] as String? ?? 'Miembro';
     refresh();
     refreshDaily();
+  }
+
+  Future<void> editProfile() async {
+    final controller = TextEditingController(text: displayName);
+    final approved = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Editar perfil'),
+      content: TextField(controller: controller, autofocus: true, maxLength: 32, decoration: const InputDecoration(labelText: 'Nombre público')),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar'))],
+    ));
+    if (approved != true) { controller.dispose(); return; }
+    try {
+      final result = await widget.api.updateDisplayName(controller.text);
+      if (mounted) setState(() => displayName = result['display_name'] as String? ?? displayName);
+    } on AuthException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      controller.dispose();
+    }
   }
 
   Future<void> refreshDaily() async {
@@ -127,6 +147,7 @@ class _HomePageState extends State<HomePage> {
     appBar: AppBar(
       title: const Text('Mis comunidades'),
       actions: [
+        IconButton(onPressed: editProfile, tooltip: 'Editar perfil', icon: const Icon(Icons.person_outline)),
         IconButton(
           onPressed: () => Navigator.push(
             context,
@@ -158,7 +179,7 @@ class _HomePageState extends State<HomePage> {
         ),
         children: [
           Text(
-            'Hola, ' + (widget.identity['Email'] as String? ?? ''),
+            'Hola, $displayName',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: Spacing.medium),
