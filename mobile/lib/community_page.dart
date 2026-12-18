@@ -1461,6 +1461,7 @@ class _CommunityProfilePageState extends State<CommunityProfilePage> {
               loading: false,
               error: error,
               empty: false,
+              emptyMessage: '',
               onRetry: load,
             ),
           )
@@ -1494,7 +1495,7 @@ class _CommunityProfilePageState extends State<CommunityProfilePage> {
                   ),
                 ),
                 if (profile?['alias'] != null) ...[
-                  const SizedBox(height: Spacing.xsmall),
+                  const SizedBox(height: Spacing.small),
                   Center(
                     child: Text(
                       profile?['display_name'] as String? ?? '',
