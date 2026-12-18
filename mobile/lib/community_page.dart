@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'auth_api.dart';
 import 'theme.dart';
@@ -276,6 +280,15 @@ class _FeedPageState extends State<FeedPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(value(widget.community, 'name') as String? ?? 'Comunidad'),
+      actions: [
+        IconButton(
+          tooltip: 'Salas de chat',
+          icon: const Icon(Icons.forum_outlined),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => ChatsPage(api: widget.api, community: widget.community),
+          )),
+        ),
+      ],
     ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: publish,
@@ -345,6 +358,120 @@ class _FeedPageState extends State<FeedPage> {
         ],
       ),
     ),
+  );
+}
+
+class ChatsPage extends StatefulWidget {
+  const ChatsPage({super.key, required this.api, required this.community});
+  final AuthApi api;
+  final Map<String, dynamic> community;
+  @override
+  State<ChatsPage> createState() => _ChatsPageState();
+}
+
+class _ChatsPageState extends State<ChatsPage> {
+  List<dynamic> chats = [];
+  bool loading = true;
+  String? error;
+  String get communityId => value(widget.community, 'id') as String;
+  @override
+  void initState() { super.initState(); refresh(); }
+  Future<void> refresh() async {
+    setState(() { loading = true; error = null; });
+    try { final result = await widget.api.chats(communityId); if (mounted) setState(() { chats = result; loading = false; }); }
+    on AuthException catch (e) { if (mounted) setState(() { error = e.message; loading = false; }); }
+  }
+  Future<void> create() async {
+    final name = TextEditingController();
+    final accepted = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Nueva sala'),
+      content: TextField(controller: name, maxLength: 60, decoration: const InputDecoration(labelText: 'Nombre de la sala')),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Crear'))],
+    ));
+    if (accepted != true) return;
+    try { await widget.api.createChat(communityId, name.text); await refresh(); }
+    on AuthException catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Salas de chat')),
+    floatingActionButton: FloatingActionButton.extended(onPressed: create, icon: const Icon(Icons.add), label: const Text('Crear sala')),
+    body: RefreshIndicator(onRefresh: refresh, child: ListView(
+      padding: const EdgeInsets.all(Spacing.medium),
+      children: [if (loading) const LinearProgressIndicator(), if (error != null) ListTile(title: Text(error!)),
+        if (!loading && chats.isEmpty && error == null) const Padding(padding: EdgeInsets.all(Spacing.large), child: Text('Aún no hay salas. Crea la primera.', textAlign: TextAlign.center)),
+        for (final item in chats) if (item is Map<String, dynamic>) Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.forum)), title: Text(value(item, 'name') as String? ?? 'Sala'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatRoomPage(api: widget.api, chat: item))))),
+      ],
+    )),
+  );
+}
+
+class ChatRoomPage extends StatefulWidget {
+  const ChatRoomPage({super.key, required this.api, required this.chat});
+  final AuthApi api;
+  final Map<String, dynamic> chat;
+  @override
+  State<ChatRoomPage> createState() => _ChatRoomPageState();
+}
+
+class _ChatRoomPageState extends State<ChatRoomPage> {
+  final input = TextEditingController();
+  final scroll = ScrollController();
+  final messages = <Map<String, dynamic>>[];
+  WebSocket? socket;
+  StreamSubscription<dynamic>? subscription;
+  bool loading = true;
+  String? error;
+  String get chatId => value(widget.chat, 'id') as String;
+  @override
+  void initState() { super.initState(); open(); }
+  Future<void> open() async {
+    await subscription?.cancel();
+    final oldSocket = socket;
+    socket = null;
+    await oldSocket?.close();
+    if (!mounted) return;
+    setState(() { loading = true; error = null; });
+    try {
+      await widget.api.joinChat(chatId);
+      socket = await widget.api.connectChat(chatId);
+      subscription = socket!.listen((data) {
+        if (data is String) { try { final item = jsonDecode(data); if (item is Map<String, dynamic> && mounted) setState(() => _addMessage(item)); } catch (_) {} }
+      }, onError: (_) { if (mounted) setState(() => error = 'Se perdió la conexión en tiempo real.'); }, onDone: () { if (mounted) setState(() => error = 'Chat desconectado.'); });
+      final history = await widget.api.chatMessages(chatId);
+      if (!mounted) return;
+      setState(() { for (final item in history.whereType<Map<String, dynamic>>()) _addMessage(item); loading = false; });
+    } on AuthException catch (e) { if (mounted) setState(() { error = e.message; loading = false; }); }
+    on SocketException { if (mounted) setState(() { error = 'No se pudo conectar al chat.'; loading = false; }); }
+    on WebSocketException { if (mounted) setState(() { error = 'No se pudo abrir la conexión segura del chat.'; loading = false; }); }
+    on TimeoutException { if (mounted) setState(() { error = 'La conexión tardó demasiado.'; loading = false; }); }
+  }
+  void _addMessage(Map<String, dynamic> item) {
+    final id = value(item, 'id')?.toString();
+    if (id == null || messages.any((existing) => value(existing, 'id')?.toString() == id)) return;
+    messages.add(item);
+    messages.sort((a, b) => (int.tryParse(value(a, 'id')?.toString() ?? '') ?? 0).compareTo(int.tryParse(value(b, 'id')?.toString() ?? '') ?? 0));
+  }
+  Future<void> send() async {
+    final body = input.text.trim();
+    if (body.isEmpty || socket?.readyState != WebSocket.open) return;
+    socket!.add(jsonEncode({'body': body}));
+    input.clear();
+  }
+  @override
+  void dispose() { subscription?.cancel(); socket?.close(); input.dispose(); scroll.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(value(widget.chat, 'name') as String? ?? 'Chat')),
+    body: Column(children: [
+      if (loading) const LinearProgressIndicator(),
+      if (error != null) MaterialBanner(content: Text(error!), actions: [TextButton(onPressed: open, child: const Text('Reintentar'))]),
+      Expanded(child: ListView.builder(controller: scroll, padding: const EdgeInsets.all(Spacing.medium), itemCount: messages.length, itemBuilder: (context, index) {
+        final item = messages[index];
+        return Align(alignment: Alignment.centerLeft, child: Card(child: Padding(padding: const EdgeInsets.all(Spacing.medium), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value(item, 'author') as String? ?? 'Usuario', style: Theme.of(context).textTheme.labelSmall), const SizedBox(height: 4), Text(value(item, 'body') as String? ?? '')]))));
+      })),
+      SafeArea(child: Padding(padding: const EdgeInsets.all(Spacing.small), child: Row(children: [Expanded(child: TextField(controller: input, maxLength: 2000, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Escribe un mensaje', counterText: ''))), IconButton(onPressed: send, icon: const Icon(Icons.send))]))),
+    ]),
   );
 }
 
