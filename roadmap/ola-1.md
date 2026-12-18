@@ -147,7 +147,7 @@ Aísla la regla funcional del transporte. **Aceptación** — Con datos válidos
 
 Paso 67 · Go · S · P · ingreso · Depende de B017
 
-Permite reintentar tras un corte de red. **Aceptación** — Repetir la misma petición con la misma clave no duplica efectos sobre comunidad, usuario.
+Permite reintentar tras un corte de red. **Aceptación** — Repetir la misma solicitud para la misma comunidad y cuenta conserva una única membresía activa, incluso si se pierde la primera respuesta. La clave primaria `(community_id, account_id)` y `ON CONFLICT DO NOTHING` hacen idempotente esta operación sin almacenar una clave de solicitud separada.
 
 **Seguridad** — Verificar validación, permisos y fallo seguro sin divulgar datos.
 
