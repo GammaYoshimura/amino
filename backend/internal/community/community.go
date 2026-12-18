@@ -20,6 +20,7 @@ import (
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
 var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 var errCommunityUnavailable = errors.New("community unavailable")
+var errIdempotencyConflict = errors.New("idempotency key reused")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -280,18 +281,43 @@ func (s *Service) post(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 404)
 		return
 	}
-	id, e := s.createPost(ctx, r.PathValue("id"), auth.Current(r).ID, x.Title, x.Body)
+	requestKey := strings.ToLower(strings.TrimSpace(r.Header.Get("Idempotency-Key")))
+	if requestKey != "" && !requestKeyPattern.MatchString(requestKey) {
+		http.Error(w, "invalid idempotency key", http.StatusBadRequest)
+		return
+	}
+	requestHash := sha256.Sum256([]byte(r.PathValue("id") + "\x00" + x.Title + "\x00" + x.Body))
+	id, e := s.createPost(ctx, r.PathValue("id"), auth.Current(r).ID, x.Title, x.Body, requestKey, requestHash[:])
 	if e != nil {
+		if errors.Is(e, errIdempotencyConflict) {
+			http.Error(w, "idempotency key reused", http.StatusConflict)
+			return
+		}
 		http.Error(w, "unavailable", 503)
 		return
 	}
 	out(w, map[string]string{"id": id})
 }
 
-func (s *Service) createPost(ctx context.Context, communityID, authorID, title, body string) (string, error) {
+func (s *Service) createPost(ctx context.Context, communityID, authorID, title, body, requestKey string, requestHash []byte) (string, error) {
 	var id string
-	e := s.DB.QueryRow(ctx, "INSERT INTO posts(community_id,author_id,title,body) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id", communityID, authorID, title, body).Scan(&id)
-	return id, e
+	if requestKey == "" {
+		e := s.DB.QueryRow(ctx, "INSERT INTO posts(community_id,author_id,title,body) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id", communityID, authorID, title, body).Scan(&id)
+		return id, e
+	}
+	e := s.DB.QueryRow(ctx, "INSERT INTO posts(community_id,author_id,title,body,create_request_key,create_request_hash) VALUES($1::uuid,$2::uuid,$3,$4,$5::uuid,$6) ON CONFLICT (author_id,create_request_key) WHERE create_request_key IS NOT NULL DO NOTHING RETURNING id", communityID, authorID, title, body, requestKey, requestHash).Scan(&id)
+	if e == nil || !errors.Is(e, pgx.ErrNoRows) {
+		return id, e
+	}
+	var existingHash []byte
+	e = s.DB.QueryRow(ctx, "SELECT id,create_request_hash FROM posts WHERE author_id=$1::uuid AND create_request_key=$2::uuid", authorID, requestKey).Scan(&id, &existingHash)
+	if e != nil {
+		return "", e
+	}
+	if !bytes.Equal(existingHash, requestHash) {
+		return "", errIdempotencyConflict
+	}
+	return id, nil
 }
 
 func (s *Service) comments(w http.ResponseWriter, r *http.Request) {
