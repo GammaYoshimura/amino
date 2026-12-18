@@ -236,9 +236,9 @@ func (s *Service) saveBio(ctx context.Context, communityID, accountID, bio, lang
 	return err
 }
 
-func (s *Service) readProfile(ctx context.Context, communityID, accountID string) (communityProfile, error) {
+func (s *Service) readProfile(ctx context.Context, viewerID, communityID, accountID string) (communityProfile, error) {
 	var profile communityProfile
-	err := s.DB.QueryRow(ctx, "SELECT a.id,a.display_name,ca.alias,COALESCE(cp.bio,''),COALESCE(cp.language,'es') FROM accounts a JOIN memberships target ON target.account_id=a.id AND target.community_id=$1::uuid LEFT JOIN community_aliases ca ON ca.community_id=target.community_id AND ca.account_id=target.account_id LEFT JOIN community_profiles cp ON cp.community_id=target.community_id AND cp.account_id=target.account_id WHERE a.id=$2::uuid", communityID, accountID).Scan(&profile.AccountID, &profile.DisplayName, &profile.Alias, &profile.Bio, &profile.Language)
+	err := s.DB.QueryRow(ctx, "SELECT a.id,a.display_name,ca.alias,COALESCE(cp.bio,''),COALESCE(cp.language,'es') FROM accounts a JOIN memberships target ON target.account_id=a.id AND target.community_id=$1::uuid LEFT JOIN community_aliases ca ON ca.community_id=target.community_id AND ca.account_id=target.account_id LEFT JOIN community_profiles cp ON cp.community_id=target.community_id AND cp.account_id=target.account_id WHERE a.id=$2::uuid AND EXISTS (SELECT 1 FROM memberships viewer WHERE viewer.community_id=target.community_id AND viewer.account_id=$3::uuid)", communityID, accountID, viewerID).Scan(&profile.AccountID, &profile.DisplayName, &profile.Alias, &profile.Bio, &profile.Language)
 	return profile, err
 }
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
