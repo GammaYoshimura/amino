@@ -23,6 +23,14 @@ class AuthApi {
           .openUrl(method, base.resolve(path))
           .timeout(const Duration(seconds: 10));
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      request.headers.set(
+        'X-Client-Platform',
+        Platform.isAndroid
+            ? 'Android'
+            : Platform.isIOS
+            ? 'iOS'
+            : 'Desktop',
+      );
       headers?.forEach(request.headers.set);
       final cookie = await storage.read(key: _cookieKey);
       if (cookie != null && cookie.isNotEmpty) {
@@ -119,6 +127,15 @@ class AuthApi {
             body: {'display_name': displayName},
           ))
           as Map<String, dynamic>;
+
+  Future<List<dynamic>> sessions() async =>
+      (await _send('/v1/sessions')) as List<dynamic>;
+
+  Future<void> revokeSession(String sessionId) async => _send(
+    '/v1/sessions',
+    method: 'POST',
+    body: {'session_id': sessionId},
+  );
 
   Future<List<dynamic>> communities() async =>
       (await _send('/v1/communities')) as List<dynamic>;
