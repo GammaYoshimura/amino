@@ -110,21 +110,32 @@ class _HomePageState extends State<HomePage> {
     final name = TextEditingController();
     final slug = TextEditingController();
     var visibility = 'public';
+    var saving = false;
+    String? dialogError;
     final approved = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(builder: (context, updateDialog) => AlertDialog(
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) {
+        return AlertDialog(
         title: const Text('Crear comunidad'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
+              enabled: !saving,
               decoration: const InputDecoration(labelText: 'Nombre'),
             ),
             TextField(
               controller: slug,
+              enabled: !saving,
               decoration: const InputDecoration(labelText: 'Dirección'),
             ),
+            if (dialogError != null) ...[
+              const SizedBox(height: Spacing.small),
+              Text(dialogError!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+            ],
             const SizedBox(height: Spacing.medium),
             SegmentedButton<String>(
               segments: const [
@@ -132,35 +143,36 @@ class _HomePageState extends State<HomePage> {
                 ButtonSegment(value: 'private', label: Text('Privada'), icon: Icon(Icons.lock_outline)),
               ],
               selected: {visibility},
-              onSelectionChanged: (selected) => updateDialog(() => visibility = selected.first),
+              emptySelectionAllowed: false,
+              onSelectionChanged: saving ? null : (selected) => updateDialog(() => visibility = selected.first),
             ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Crear'),
+            onPressed: saving ? null : () async {
+              updateDialog(() { saving = true; dialogError = null; });
+              try {
+                await widget.api.createCommunity(name.text, slug.text, visibility: visibility);
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } on AuthException catch (e) {
+                if (dialogContext.mounted) updateDialog(() { dialogError = e.message; saving = false; });
+              }
+            },
+            child: Text(saving ? 'Creando…' : 'Crear'),
           ),
         ],
-      )),
+      );
+        },
+      ),
     );
-    if (approved != true) { name.dispose(); slug.dispose(); return; }
-    try {
-      await widget.api.createCommunity(name.text, slug.text, visibility: visibility);
-      await refresh();
-    } on AuthException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      name.dispose();
-      slug.dispose();
-    }
+    name.dispose();
+    slug.dispose();
+    if (approved == true) await refresh();
   }
 
   @override

@@ -48,7 +48,9 @@ class AuthApi {
         }
         throw AuthException(switch (response.statusCode) {
           400 => 'Revisa el correo y la contraseña.',
-          409 => 'Ya existe una cuenta con ese correo.',
+          409 => path == '/auth/register'
+              ? 'Ya existe una cuenta con ese correo.'
+              : 'Ya existe una comunidad con esa dirección.',
           429 => 'Demasiados intentos. Espera un minuto.',
           401 => 'Correo o contraseña incorrectos.',
           _ => 'No se pudo conectar. Inténtalo de nuevo.',
