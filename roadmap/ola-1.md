@@ -219,7 +219,7 @@ Completa el recorrido de unirse a comunidad pública. **Aceptación** — Crear 
 
 Paso 76 · Contrato · XS · R · mis-comunidades · Depende de A007, A010, B026, G017, G018, G019, G020, G021, UI008
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye última visita, nombre y un ejemplo con tarjeta que abre la comunidad correcta.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato de `GET /v1/communities` incluye última visita, nombre y un ejemplo con tarjeta que abre la comunidad correcta.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 
