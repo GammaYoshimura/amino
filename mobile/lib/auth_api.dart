@@ -56,6 +56,8 @@ class AuthApi {
                 ? 'Ya existe una cuenta con ese correo.'
                 : path.contains('/posts')
                 ? 'La clave de publicación ya se usó con otro contenido.'
+                : path == '/v1/chats'
+                ? 'La clave de sala ya se usó con otro contenido.'
                 : 'Ya existe una comunidad con esa dirección.',
           429 => 'Demasiados intentos. Espera un minuto.',
           401 => 'Correo o contraseña incorrectos.',
@@ -189,12 +191,14 @@ class AuthApi {
 
   Future<Map<String, dynamic>> createChat(
     String communityId,
-    String name,
-  ) async =>
+    String name, {
+    String? idempotencyKey,
+  }) async =>
       (await _send(
             '/v1/chats',
             method: 'POST',
             body: {'community_id': communityId, 'name': name},
+            headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
           ))
           as Map<String, dynamic>;
 
