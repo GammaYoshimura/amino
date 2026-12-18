@@ -238,6 +238,13 @@ class AuthApi {
     ).timeout(const Duration(seconds: 10));
   }
 
+  void sendChatMessage(WebSocket socket, String body, String nonce) {
+    if (socket.readyState != WebSocket.open) {
+      throw const AuthException('El chat está reconectando.');
+    }
+    socket.add(jsonEncode({'body': body, 'nonce': nonce}));
+  }
+
   Future<void> logout() async {
     try {
       await _send('/auth/logout', method: 'POST');
