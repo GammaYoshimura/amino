@@ -7,7 +7,7 @@ Wants=postgresql.service
 Type=simple
 User=amino
 Group=amino
-Environment=AMINO_ADDR=127.0.0.1:8080
+EnvironmentFile=/etc/amino/amino.env
 ExecStart=/opt/amino/current/amino
 Restart=on-failure
 RestartSec=3

@@ -6,7 +6,7 @@ if ($LASTEXITCODE -ne 0) { throw 'El SHA no identifica un commit.' }
 $remoteSha = (git ls-remote origin refs/heads/main).Split()[0]
 if ($resolved -ne $remoteSha) { throw 'Despliega solo el SHA actual verificado de main.' }
 $bundle = Join-Path ([System.IO.Path]::GetTempPath()) "amino-$resolved.tar"
-git archive --format=tar -o $bundle $resolved backend ops/amino.service
+git archive --format=tar -o $bundle $resolved backend ops/amino.service ops/amino.env.example
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el artefacto.' }
 scp $bundle "amino:/tmp/amino-$resolved.tar"
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo transferir el artefacto.' }
@@ -24,6 +24,8 @@ sudo -n install -d -m 0755 "/opt/amino/migrations/$sha"
 sudo -n install -m 0644 migrations/*.sql "/opt/amino/migrations/$sha/"
 sudo -n install -m 0755 "$b/migrate" /usr/local/libexec/amino-migrate
 sudo -n -u amino_migrator env AMINO_MIGRATIONS="/opt/amino/migrations/$sha" /usr/local/libexec/amino-migrate
+sudo -n install -d -o root -g amino -m 0750 /etc/amino
+if [ ! -e /etc/amino/amino.env ]; then sudo -n install -o root -g amino -m 0640 "$b/ops/amino.env.example" /etc/amino/amino.env; fi
 sudo -n install -d -m 0755 "/opt/amino/releases/$sha"
 sudo -n install -m 0755 "$b/amino" "/opt/amino/releases/$sha/amino"
 sudo -n install -m 0644 "$b/ops/amino.service" /etc/systemd/system/amino.service

@@ -15,6 +15,8 @@ Para registrar la capacidad usa `ssh amino 'sh -s' < ops/capacity.sh` desde una 
 
 ## Migraciones
 
+El servicio carga `AMINO_ADDR` desde `/etc/amino/amino.env`, propiedad de `root:amino` con modo `0640`. El repositorio solo contiene `amino.env.example`; el despliegue crea el archivo privado si falta y conserva cualquier configuración existente.
+
 La suma guardada corresponde a los bytes exactos del archivo versionado en Git, con saltos LF. Al preparar un despliegue desde Windows, extraer la migración del commit con `git show COMMIT:backend/migrations/001_accounts.sql` y transferir esos bytes, sin convertir finales de línea. Antes de ejecutar la migración, comparar su SHA-256 con el blob extraído. El ejecutor impide repetir versiones alteradas y aplica todas las pendientes dentro de una transacción con bloqueo.
 
 En la primera instalación se corrigió la suma registrada tras comprobar que el único cambio entre el archivo instalado y el blob era CRLF a LF. La migración no se volvió a ejecutar y la tabla no se modificó.
