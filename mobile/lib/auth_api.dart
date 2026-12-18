@@ -121,6 +121,9 @@ class AuthApi {
   Future<List<dynamic>> communities() async =>
       (await _send('/v1/communities')) as List<dynamic>;
 
+  Future<List<dynamic>> recentPosts() async =>
+      (await _send('/v1/recent')) as List<dynamic>;
+
   Future<List<dynamic>> discover(String query) async =>
       (await _send('/v1/discover?q=${Uri.encodeQueryComponent(query)}'))
           as List<dynamic>;
