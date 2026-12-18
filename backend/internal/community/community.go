@@ -31,9 +31,9 @@ func (s *Service) discover(w http.ResponseWriter,r *http.Request){
  q:=strings.TrimSpace(r.URL.Query().Get("q"))
  if len(q)>80 {http.Error(w,"invalid request",400);return}
  ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second);defer cancel()
- rows,err:=s.DB.Query(ctx,"SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id) FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || replace(replace(replace($2,'\\\\','\\\\\\\\'),'%','\\\\%'),'_','\\\\_') || '%' OR c.slug ILIKE '%' || replace(replace(replace($2,'\\\\','\\\\\\\\'),'%','\\\\%'),'_','\\\\_') || '%') ORDER BY c.created_at DESC LIMIT 50",auth.Current(r).ID,q)
+ rows,err:=s.DB.Query(ctx,"SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id) FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY c.created_at DESC LIMIT 50",auth.Current(r).ID,q)
  if err!=nil{http.Error(w,"unavailable",503);return};defer rows.Close()
- type result struct{ID string ` + "`json:\"id\"`" + `;Name string ` + "`json:\"name\"`" + `;Slug string ` + "`json:\"slug\"`" + `;Members int64 ` + "`json:\"members\"`" + `}
+ type result struct{ID string;Name string;Slug string;Members int64}
  values:=make([]result,0)
  for rows.Next(){var v result;if rows.Scan(&v.ID,&v.Name,&v.Slug,&v.Members)!=nil{http.Error(w,"unavailable",503);return};values=append(values,v)}
  out(w,values)
