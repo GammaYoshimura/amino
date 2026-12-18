@@ -53,6 +53,8 @@ class AuthApi {
           400 => 'Revisa el correo y la contraseña.',
           409 => path == '/auth/register'
               ? 'Ya existe una cuenta con ese correo.'
+              : path.contains('/posts')
+              ? 'La clave de publicación ya se usó con otro contenido.'
               : 'Ya existe una comunidad con esa dirección.',
           429 => 'Demasiados intentos. Espera un minuto.',
           401 => 'Correo o contraseña incorrectos.',
@@ -147,12 +149,16 @@ class AuthApi {
   Future<Map<String, dynamic>> publish(
     String id,
     String title,
-    String body,
-  ) async =>
+    String body, {
+    String? idempotencyKey,
+  }) async =>
       (await _send(
             '/v1/communities/$id/posts',
             method: 'POST',
             body: {'title': title, 'body': body},
+            headers: {
+              'Idempotency-Key': idempotencyKey ?? newIdempotencyKey(),
+            },
           ))
           as Map<String, dynamic>;
 
