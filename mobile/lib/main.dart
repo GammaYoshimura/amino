@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'access.dart';
 import 'auth_api.dart';
+import 'community_page.dart';
 import 'theme.dart';
 
 void main() => runApp(const AminoApp());
@@ -85,51 +86,5 @@ class Brand extends StatelessWidget {
       const SizedBox(width: Spacing.small),
       Text('Amino', style: Theme.of(context).textTheme.headlineLarge),
     ],
-  );
-}
-
-class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.identity, required this.logout});
-  final Map<String, dynamic> identity;
-  final VoidCallback logout;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Brand(),
-      actions: [
-        IconButton(
-          onPressed: logout,
-          tooltip: 'Cerrar sesión',
-          icon: const Icon(Icons.logout),
-        ),
-      ],
-    ),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.large),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.check_circle_outline, size: 56),
-            const SizedBox(height: Spacing.medium),
-            Text(
-              'Ya estás dentro',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: Spacing.small),
-            Text(
-              identity['Email'] as String? ?? '',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Spacing.large),
-            const Text(
-              'Tu cuenta está lista. Estamos preparando las comunidades.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    ),
   );
 }

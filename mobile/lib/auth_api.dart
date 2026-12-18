@@ -9,7 +9,7 @@ class AuthApi {
   static final Uri base = Uri.https('amino.albertosolar.me', '');
   static const _cookieKey = 'amino.session.cookie';
 
-  Future<Map<String, dynamic>> _send(
+  Future<dynamic> _send(
     String path, {
     String method = 'GET',
     Map<String, String>? body,
@@ -52,7 +52,7 @@ class AuthApi {
       }
       if (text.isEmpty) return {};
       final value = jsonDecode(text);
-      if (value is Map<String, dynamic>) return value;
+      if (value is Map<String, dynamic> || value is List<dynamic>) return value;
       throw const AuthException('Respuesta inválida del servidor.');
     } on SocketException {
       throw const AuthException('No hay conexión con Amino.');
@@ -93,7 +93,46 @@ class AuthApi {
     body: {'email': email.trim(), 'password': password},
   );
 
-  Future<Map<String, dynamic>> me() => _send('/auth/me');
+  Future<Map<String, dynamic>> me() async =>
+      (await _send('/auth/me')) as Map<String, dynamic>;
+
+  Future<List<dynamic>> communities() async =>
+      (await _send('/v1/communities')) as List<dynamic>;
+
+  Future<Map<String, dynamic>> createCommunity(
+    String name,
+    String slug,
+  ) async =>
+      (await _send(
+            '/v1/communities',
+            method: 'POST',
+            body: {'name': name, 'slug': slug, 'visibility': 'public'},
+          ))
+          as Map<String, dynamic>;
+
+  Future<void> joinCommunity(String id) async =>
+      _send('/v1/communities/$id/join', method: 'POST');
+
+  Future<List<dynamic>> feed(String id) async =>
+      (await _send('/v1/communities/$id/posts')) as List<dynamic>;
+
+  Future<Map<String, dynamic>> publish(
+    String id,
+    String title,
+    String body,
+  ) async =>
+      (await _send(
+            '/v1/communities/$id/posts',
+            method: 'POST',
+            body: {'title': title, 'body': body},
+          ))
+          as Map<String, dynamic>;
+
+  Future<List<dynamic>> comments(String postId) async =>
+      (await _send('/v1/posts/$postId/comments')) as List<dynamic>;
+
+  Future<void> comment(String postId, String body) async =>
+      _send('/v1/posts/$postId/comments', method: 'POST', body: {'body': body});
 
   Future<void> logout() async {
     try {
