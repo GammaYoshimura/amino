@@ -1,0 +1,155 @@
+package auth
+
+import (
+	"context"
+ "crypto/rand"
+ "crypto/sha256"
+ "encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/mail"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/GammaYoshimura/amino/backend/internal/password"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Service struct {
+	DB     *pgxpool.Pool
+	mu     sync.Mutex
+	limit  map[string]window
+	slots  chan struct{}
+	global window
+}
+type window struct {
+	start time.Time
+	count int
+}
+
+func New(db *pgxpool.Pool) *Service {
+	return &Service{DB: db, limit: make(map[string]window), slots: make(chan struct{}, 2)}
+}
+
+type credentials struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func parse(w http.ResponseWriter, r *http.Request) (credentials, bool) {
+	var c credentials
+	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+		http.Error(w, "invalid request", 400)
+		return c, false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if d.Decode(&c) != nil {
+		http.Error(w, "invalid request", 400)
+		return c, false
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		http.Error(w, "invalid request", 400)
+		return c, false
+	}
+	c.Email = strings.ToLower(strings.TrimSpace(c.Email))
+	a, err := mail.ParseAddress(c.Email)
+	if err != nil || a.Address != c.Email || len(c.Email) > 254 || len(c.Password) < 12 || len(c.Password) > 1024 {
+		http.Error(w, "invalid request", 400)
+		return c, false
+	}
+	return c, true
+}
+func (s *Service) permit(email string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	if now.Sub(s.global.start) >= time.Minute {
+		s.global = window{start: now}
+	}
+	if s.global.count >= 60 {
+		return false
+	}
+	s.global.count++
+	v := s.limit[email]
+	if now.Sub(v.start) >= time.Minute {
+		v = window{start: now}
+	}
+	if v.count >= 5 {
+		return false
+	}
+	v.count++
+	s.limit[email] = v
+	if len(s.limit) > 10000 {
+		for k, x := range s.limit {
+			if now.Sub(x.start) >= time.Minute {
+				delete(s.limit, k)
+			}
+		}
+		if len(s.limit) > 10000 {
+			s.limit = make(map[string]window)
+		}
+	}
+	return true
+}
+func token() (string, []byte, error) {
+ raw:=make([]byte,32)
+ if _,err:=rand.Read(raw); err!=nil{return "",nil,err}
+ hash:=sha256.Sum256(raw)
+ return base64.RawURLEncoding.EncodeToString(raw),hash[:],nil
+}
+func setSession(w http.ResponseWriter, raw string) {
+ http.SetCookie(w,&http.Cookie{Name:"__Host-amino",Value:raw,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:60*60*24*30})
+}
+func (s *Service) createSession(ctx context.Context, id string) (string,error) {
+ raw,hash,err:=token(); if err!=nil{return "",err}
+ _,err=s.DB.Exec(ctx,"INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2::uuid,now()+interval '30 days')",hash,id)
+ return raw,err
+}
+func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	c, ok := parse(w, r)
+	if !ok {
+		return
+	}
+	if !s.permit(c.Email) {
+		http.Error(w, "try later", 429)
+		return
+	}
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		http.Error(w, "try later", 429)
+		return
+	}
+	hash, err := password.Hash(c.Password)
+	if err != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	_, err = s.DB.Exec(ctx, "INSERT INTO accounts(id,email,password_hash) VALUES(gen_random_uuid(),$1,$2)", c.Email, hash)
+	if err != nil {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			http.Error(w, "account already exists", 409)
+			return
+		}
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	var id string
+ if err=s.DB.QueryRow(ctx,"SELECT id FROM accounts WHERE email=$1",c.Email).Scan(&id); err!=nil { http.Error(w,"unavailable",503); return }
+ raw,err:=s.createSession(ctx,id); if err!=nil {http.Error(w,"unavailable",503);return}
+ setSession(w,raw)
+ w.WriteHeader(http.StatusCreated)
+}
+
