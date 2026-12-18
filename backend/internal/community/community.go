@@ -23,6 +23,7 @@ var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f
 var errCommunityUnavailable = errors.New("community unavailable")
 var errIdempotencyConflict = errors.New("idempotency key reused")
 var errCommentUnavailable = errors.New("comment unavailable")
+var errAliasUnavailable = errors.New("alias community unavailable")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -128,6 +129,15 @@ func parseAlias(w http.ResponseWriter, r *http.Request) (aliasInput, bool) {
 		return aliasInput{}, false
 	}
 	return value, true
+}
+
+func (s *Service) saveAlias(ctx context.Context, communityID, accountID, alias string) error {
+	var savedCommunity string
+	err := s.DB.QueryRow(ctx, "INSERT INTO community_aliases(community_id,account_id,alias) SELECT m.community_id,$2::uuid,$3 FROM memberships m WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid ON CONFLICT (community_id,account_id) DO UPDATE SET alias=EXCLUDED.alias,updated_at=now() RETURNING community_id", communityID, accountID, alias).Scan(&savedCommunity)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errAliasUnavailable
+	}
+	return err
 }
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
