@@ -41,3 +41,23 @@ ThemeData aminoTheme(Brightness brightness) {
     ),
   );
 }
+
+@immutable
+class CommunityStyle extends ThemeExtension<CommunityStyle> {
+  const CommunityStyle({required this.accent});
+  final Color accent;
+
+  @override
+  CommunityStyle copyWith({Color? accent}) =>
+      CommunityStyle(accent: accent ?? this.accent);
+
+  @override
+  CommunityStyle lerp(covariant CommunityStyle? other, double t) =>
+      other == null
+      ? this
+      : CommunityStyle(accent: Color.lerp(accent, other.accent, t)!);
+}
+
+ThemeData communityTheme(ThemeData base, Color accent) => base.copyWith(
+  extensions: <ThemeExtension<dynamic>>[CommunityStyle(accent: accent)],
+);
