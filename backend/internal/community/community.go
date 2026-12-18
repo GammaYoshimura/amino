@@ -44,6 +44,13 @@ type bioInput struct {
 	Bio         string `json:"bio"`
 	Language    string `json:"language"`
 }
+type communityProfile struct {
+	AccountID   string  `json:"account_id"`
+	DisplayName string  `json:"display_name"`
+	Alias       *string `json:"alias"`
+	Bio         string  `json:"bio"`
+	Language    string  `json:"language"`
+}
 type item struct {
 	ID         string
 	Name       string
@@ -193,6 +200,16 @@ func parseBio(w http.ResponseWriter, r *http.Request) (bioInput, bool) {
 		return bioInput{}, false
 	}
 	return value, true
+}
+
+func parseProfileIDs(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+	communityID := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("community_id")))
+	accountID := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("account_id")))
+	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(accountID) {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return "", "", false
+	}
+	return communityID, accountID, true
 }
 
 func (s *Service) saveAlias(ctx context.Context, communityID, accountID, alias string) error {
