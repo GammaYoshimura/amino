@@ -16,3 +16,20 @@ Respuesta `200 application/json`:
 Las solicitudes a comunidades inexistentes o donde la cuenta no sea miembro devuelven un error genérico y no crean la sala.
 
 Repetir una solicitud con la misma clave y contenido devuelve el mismo identificador. Usar la clave con otro nombre o comunidad devuelve `409`. Se aceptan solicitudes antiguas sin esa cabecera para permitir actualizar la app gradualmente.
+
+## Listar salas accesibles
+
+`GET /v1/chats?community_id={uuid}` requiere una sesión Amino. La lista incluye salas de comunidades donde la cuenta tiene membresía activa y el número de miembros de cada sala. `community_id` es opcional; al omitirlo se listan salas de todas las comunidades propias.
+
+```json
+[
+  {
+    "id": "4e261dc0-fd67-4a63-a5dc-f50efc7e42e0",
+    "name": "Lecturas de hoy",
+    "community_id": "900c1bd0-3f2a-4fcb-a0d4-8fdcf567206a",
+    "participants": 8
+  }
+]
+```
+
+La consulta excluye las comunidades donde la cuenta no es miembro, incluidas las privadas. El total cuenta miembros de la sala, no miembros de la comunidad.

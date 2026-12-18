@@ -497,7 +497,7 @@ Cierra el flujo antes de habilitar sus dependientes. **Aceptación** — Con la 
 
 Paso 110 · Contrato · XS · R · directorio · Depende de A007, A010, D012, G017, G018, G019, G020, G021, UI008
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye nombre, participantes y un ejemplo con lista de salas accesibles.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato de `GET /v1/chats` incluye nombre, participantes y un ejemplo con lista de salas accesibles.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 
