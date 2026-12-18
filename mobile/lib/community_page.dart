@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'auth_api.dart';
+import 'async_state.dart';
 import 'theme.dart';
 
 dynamic value(Map<String, dynamic> item, String key) =>
@@ -212,23 +213,13 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: Spacing.medium),
-          if (loading) const LinearProgressIndicator(),
-          if (error != null)
-            ListTile(
-              title: Text(error!),
-              trailing: IconButton(
-                onPressed: refresh,
-                icon: const Icon(Icons.refresh),
-              ),
-            ),
-          if (!loading && communities.isEmpty && error == null)
-            const Padding(
-              padding: EdgeInsets.all(Spacing.large),
-              child: Text(
-                'Todavía no tienes comunidades. Crea una para empezar.',
-                textAlign: TextAlign.center,
-              ),
-            ),
+          AsyncStateBanner(
+            loading: loading,
+            error: error,
+            empty: communities.isEmpty,
+            emptyMessage: 'Todavía no tienes comunidades. Crea una para empezar.',
+            onRetry: refresh,
+          ),
           for (final item in communities)
             if (item is Map<String, dynamic>)
               Card(
@@ -374,23 +365,13 @@ class _FeedPageState extends State<FeedPage> {
           100,
         ),
         children: [
-          if (loading) const LinearProgressIndicator(),
-          if (error != null)
-            ListTile(
-              title: Text(error!),
-              trailing: IconButton(
-                onPressed: refresh,
-                icon: const Icon(Icons.refresh),
-              ),
-            ),
-          if (!loading && posts.isEmpty && error == null)
-            const Padding(
-              padding: EdgeInsets.all(Spacing.large),
-              child: Text(
-                'El feed está vacío. Sé el primero en publicar.',
-                textAlign: TextAlign.center,
-              ),
-            ),
+          AsyncStateBanner(
+            loading: loading,
+            error: error,
+            empty: posts.isEmpty,
+            emptyMessage: 'El feed está vacío. Sé el primero en publicar.',
+            onRetry: refresh,
+          ),
           for (final post in posts)
             if (post is Map<String, dynamic>)
               Card(
@@ -469,6 +450,13 @@ class _ChatsPageState extends State<ChatsPage> {
       padding: const EdgeInsets.all(Spacing.medium),
       children: [if (loading) const LinearProgressIndicator(), if (error != null) ListTile(title: Text(error!)),
         if (!loading && chats.isEmpty && error == null) const Padding(padding: EdgeInsets.all(Spacing.large), child: Text('Aún no hay salas. Crea la primera.', textAlign: TextAlign.center)),
+        AsyncStateBanner(
+          loading: loading,
+          error: error,
+          empty: chats.isEmpty,
+          emptyMessage: 'Aún no hay salas. Crea la primera.',
+          onRetry: refresh,
+        ),
         for (final item in chats) if (item is Map<String, dynamic>) Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.forum)), title: Text(value(item, 'name') as String? ?? 'Sala'), onTap: () => Navigator.push(context, aminoRoute('/chat/room', ChatRoomPage(api: widget.api, chat: item))))),
       ],
     )),
