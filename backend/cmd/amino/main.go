@@ -39,6 +39,8 @@ func server(addr string, ping func(context.Context) error, pool *pgxpool.Pool) (
 	mux.HandleFunc("POST /auth/login", service.Login)
 	mux.Handle("POST /auth/logout", service.Authenticate(http.HandlerFunc(service.Logout)))
 	mux.Handle("PATCH /auth/profile", service.Authenticate(http.HandlerFunc(service.UpdateProfile)))
+	mux.Handle("GET /v1/sessions", service.Authenticate(http.HandlerFunc(service.ListSessions)))
+	mux.Handle("POST /v1/sessions", service.Authenticate(http.HandlerFunc(service.Revoke)))
 	mux.Handle("GET /auth/me", service.Authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(auth.Current(r))

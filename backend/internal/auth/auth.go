@@ -145,12 +145,21 @@ func token() (string, []byte, error) {
 func setSession(w http.ResponseWriter, raw string) {
 	http.SetCookie(w, &http.Cookie{Name: "__Host-amino", Value: raw, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 30})
 }
-func (s *Service) createSession(ctx context.Context, id string) (string, error) {
+func deviceLabel(r *http.Request) string {
+	switch r.Header.Get("X-Client-Platform") {
+	case "Android", "iOS", "Web", "Desktop":
+		return r.Header.Get("X-Client-Platform")
+	default:
+		return "Other"
+	}
+}
+
+func (s *Service) createSession(ctx context.Context, id, device string) (string, error) {
 	raw, hash, err := token()
 	if err != nil {
 		return "", err
 	}
-	_, err = s.DB.Exec(ctx, "INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2::uuid,now()+interval '30 days')", hash, id)
+	_, err = s.DB.Exec(ctx, "INSERT INTO sessions(token_hash,account_id,expires_at,device_label) VALUES($1,$2::uuid,now()+interval '30 days',$3)", hash, id, device)
 	return raw, err
 }
 
@@ -163,6 +172,66 @@ func (s *Service) revokeSession(ctx context.Context, accountID, sessionID string
 		return err
 	}
 	return nil
+}
+
+func (s *Service) ListSessions(w http.ResponseWriter, r *http.Request) {
+	identity := Current(r)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	rows, err := s.DB.Query(ctx, "SELECT id,device_label,created_at,expires_at,id=$2::uuid FROM sessions WHERE account_id=$1::uuid AND revoked_at IS NULL AND expires_at>now() ORDER BY created_at DESC,id DESC LIMIT 20", identity.ID, identity.SessionID)
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	defer rows.Close()
+	type sessionItem struct {
+		ID        string    `json:"id"`
+		Device    string    `json:"device"`
+		CreatedAt time.Time `json:"created_at"`
+		ExpiresAt time.Time `json:"expires_at"`
+		Current   bool      `json:"current"`
+	}
+	items := make([]sessionItem, 0)
+	for rows.Next() {
+		var item sessionItem
+		if rows.Scan(&item.ID, &item.Device, &item.CreatedAt, &item.ExpiresAt, &item.Current) != nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		items = append(items, item)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(items)
+}
+
+func (s *Service) Revoke(w http.ResponseWriter, r *http.Request) {
+	sessionID, ok := parseRevokeSession(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	err := s.revokeSession(ctx, Current(r).ID, sessionID)
+	if errors.Is(err, errSessionUnavailable) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if sessionID == Current(r).SessionID {
+		clearSessionCookie(w)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: "__Host-amino", Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 }
 func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -203,7 +272,7 @@ func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 503)
 		return
 	}
-	raw, err := s.createSession(ctx, id)
+	raw, err := s.createSession(ctx, id, deviceLabel(r))
 	if err != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -237,7 +306,7 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid credentials", 401)
 		return
 	}
-	raw, err := s.createSession(ctx, id)
+	raw, err := s.createSession(ctx, id, deviceLabel(r))
 	if err != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -261,15 +330,15 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 		h := sha256.Sum256(raw)
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
-		var id, email, displayName string
-		err = s.DB.QueryRow(ctx, "SELECT a.id,a.email,a.display_name FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()", h[:]).Scan(&id, &email, &displayName)
+		var id, email, displayName, sessionID string
+		err = s.DB.QueryRow(ctx, "SELECT a.id,a.email,a.display_name,s.id FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()", h[:]).Scan(&id, &email, &displayName, &sessionID)
 		if err != nil {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
 		var sessionHash [32]byte
 		copy(sessionHash[:], h[:])
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, Identity{ID: id, Email: email, DisplayName: displayName, SessionHash: sessionHash})))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, Identity{ID: id, Email: email, DisplayName: displayName, SessionID: sessionID, SessionHash: sessionHash})))
 	})
 }
 
@@ -278,6 +347,7 @@ type Identity struct {
 	ID          string
 	Email       string
 	DisplayName string
+	SessionID   string
 	SessionHash [32]byte
 }
 
@@ -293,6 +363,6 @@ func (s *Service) Logout(w http.ResponseWriter, r *http.Request) {
 			_, _ = s.DB.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL", h[:])
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: "__Host-amino", Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
