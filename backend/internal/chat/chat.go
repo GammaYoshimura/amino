@@ -1,7 +1,9 @@
 package chat
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,6 +22,7 @@ import (
 
 var uuidPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 var errCommunityMembershipRequired = errors.New("community membership required")
+var errChatIdempotencyConflict = errors.New("idempotency key reused")
 
 type Service struct {
 	DB  *pgxpool.Pool
@@ -110,12 +113,22 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
+	requestKey := strings.ToLower(strings.TrimSpace(r.Header.Get("Idempotency-Key")))
+	if requestKey != "" && !uuidPattern.MatchString(requestKey) {
+		http.Error(w, "invalid idempotency key", http.StatusBadRequest)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	id, e := s.createRoom(ctx, in.CommunityID, auth.Current(r).ID, in.Name)
+	requestHash := sha256.Sum256([]byte(in.CommunityID + "\x00" + in.Name))
+	id, e := s.createRoom(ctx, in.CommunityID, auth.Current(r).ID, in.Name, requestKey, requestHash[:])
 	if e != nil {
 		if errors.Is(e, errCommunityMembershipRequired) {
 			http.Error(w, "unavailable", http.StatusNotFound)
+			return
+		}
+		if errors.Is(e, errChatIdempotencyConflict) {
+			http.Error(w, "idempotency key reused", http.StatusConflict)
 			return
 		}
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
@@ -125,14 +138,32 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"id": id, "name": in.Name})
 }
 
-func (s *Service) createRoom(ctx context.Context, communityID, creatorID, name string) (string, error) {
+func (s *Service) createRoom(ctx context.Context, communityID, creatorID, name, requestKey string, requestHash []byte) (string, error) {
 	tx, e := s.DB.Begin(ctx)
 	if e != nil {
 		return "", e
 	}
 	defer tx.Rollback(ctx)
 	var id string
-	e = tx.QueryRow(ctx, "INSERT INTO chats(community_id,name,created_by) SELECT community_id,$2,$3::uuid FROM memberships WHERE community_id=$1::uuid AND account_id=$3::uuid RETURNING id", communityID, name, creatorID).Scan(&id)
+	if requestKey == "" {
+		e = tx.QueryRow(ctx, "INSERT INTO chats(community_id,name,created_by) SELECT community_id,$2,$3::uuid FROM memberships WHERE community_id=$1::uuid AND account_id=$3::uuid RETURNING id", communityID, name, creatorID).Scan(&id)
+	} else {
+		e = tx.QueryRow(ctx, "INSERT INTO chats(community_id,name,created_by,create_request_key,create_request_hash) SELECT community_id,$2,$3::uuid,$4::uuid,$5 FROM memberships WHERE community_id=$1::uuid AND account_id=$3::uuid ON CONFLICT (created_by,create_request_key) WHERE create_request_key IS NOT NULL DO NOTHING RETURNING id", communityID, name, creatorID, requestKey, requestHash).Scan(&id)
+	}
+	if errors.Is(e, pgx.ErrNoRows) && requestKey != "" {
+		var existingHash []byte
+		e = tx.QueryRow(ctx, "SELECT id,create_request_hash FROM chats WHERE created_by=$1::uuid AND create_request_key=$2::uuid", creatorID, requestKey).Scan(&id, &existingHash)
+		if e != nil {
+			return "", e
+		}
+		if !bytes.Equal(existingHash, requestHash) {
+			return "", errChatIdempotencyConflict
+		}
+		if e = tx.Commit(ctx); e != nil {
+			return "", e
+		}
+		return id, nil
+	}
 	if e != nil {
 		if errors.Is(e, pgx.ErrNoRows) {
 			return "", errCommunityMembershipRequired
