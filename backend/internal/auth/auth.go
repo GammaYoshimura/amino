@@ -2,9 +2,9 @@ package auth
 
 import (
 	"context"
- "crypto/rand"
- "crypto/sha256"
- "encoding/base64"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -99,18 +99,23 @@ func (s *Service) permit(email string) bool {
 	return true
 }
 func token() (string, []byte, error) {
- raw:=make([]byte,32)
- if _,err:=rand.Read(raw); err!=nil{return "",nil,err}
- hash:=sha256.Sum256(raw)
- return base64.RawURLEncoding.EncodeToString(raw),hash[:],nil
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", nil, err
+	}
+	hash := sha256.Sum256(raw)
+	return base64.RawURLEncoding.EncodeToString(raw), hash[:], nil
 }
 func setSession(w http.ResponseWriter, raw string) {
- http.SetCookie(w,&http.Cookie{Name:"__Host-amino",Value:raw,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:60*60*24*30})
+	http.SetCookie(w, &http.Cookie{Name: "__Host-amino", Value: raw, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 30})
 }
-func (s *Service) createSession(ctx context.Context, id string) (string,error) {
- raw,hash,err:=token(); if err!=nil{return "",err}
- _,err=s.DB.Exec(ctx,"INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2::uuid,now()+interval '30 days')",hash,id)
- return raw,err
+func (s *Service) createSession(ctx context.Context, id string) (string, error) {
+	raw, hash, err := token()
+	if err != nil {
+		return "", err
+	}
+	_, err = s.DB.Exec(ctx, "INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2::uuid,now()+interval '30 days')", hash, id)
+	return raw, err
 }
 func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -147,43 +152,97 @@ func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var id string
- if err=s.DB.QueryRow(ctx,"SELECT id FROM accounts WHERE email=$1",c.Email).Scan(&id); err!=nil { http.Error(w,"unavailable",503); return }
- raw,err:=s.createSession(ctx,id); if err!=nil {http.Error(w,"unavailable",503);return}
- setSession(w,raw)
- w.WriteHeader(http.StatusCreated)
+	if err = s.DB.QueryRow(ctx, "SELECT id FROM accounts WHERE email=$1", c.Email).Scan(&id); err != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	raw, err := s.createSession(ctx, id)
+	if err != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	setSession(w, raw)
+	w.WriteHeader(http.StatusCreated)
 }
 
-func (s *Service) Login(w http.ResponseWriter,r *http.Request) {
- w.Header().Set("Cache-Control","no-store")
- c,ok:=parse(w,r);if !ok{return}
- if !s.permit(c.Email){http.Error(w,"try later",429);return}
- select {case s.slots<-struct{}{}:defer func(){<-s.slots}();default:http.Error(w,"try later",429);return}
- ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
- var id,encoded string
- err:=s.DB.QueryRow(ctx,"SELECT id,password_hash FROM accounts WHERE email=$1",c.Email).Scan(&id,&encoded)
- if err!=nil || !password.Verify(c.Password,encoded){http.Error(w,"invalid credentials",401);return}
- raw,err:=s.createSession(ctx,id);if err!=nil{http.Error(w,"unavailable",503);return}
- setSession(w,raw);w.WriteHeader(http.StatusNoContent)
+func (s *Service) Login(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	c, ok := parse(w, r)
+	if !ok {
+		return
+	}
+	if !s.permit(c.Email) {
+		http.Error(w, "try later", 429)
+		return
+	}
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		http.Error(w, "try later", 429)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	var id, encoded string
+	err := s.DB.QueryRow(ctx, "SELECT id,password_hash FROM accounts WHERE email=$1", c.Email).Scan(&id, &encoded)
+	if err != nil || !password.Verify(c.Password, encoded) {
+		http.Error(w, "invalid credentials", 401)
+		return
+	}
+	raw, err := s.createSession(ctx, id)
+	if err != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	setSession(w, raw)
+	w.WriteHeader(http.StatusNoContent)
 }
 func (s *Service) Authenticate(next http.Handler) http.Handler {
- return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-  w.Header().Set("Cache-Control","no-store")
-  c,err:=r.Cookie("__Host-amino");if err!=nil{http.Error(w,"unauthorized",401);return}
-  raw,err:=base64.RawURLEncoding.Strict().DecodeString(c.Value);if err!=nil||len(raw)!=32{http.Error(w,"unauthorized",401);return}
-  h:=sha256.Sum256(raw);ctx,cancel:=context.WithTimeout(r.Context(),3*time.Second);defer cancel()
-  var id,email string
-  err=s.DB.QueryRow(ctx,"SELECT a.id,a.email FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()",h[:]).Scan(&id,&email)
-  if err!=nil{http.Error(w,"unauthorized",401);return}
-  next.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),identityKey{},Identity{ID:id,Email:email})))
- })
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		c, err := r.Cookie("__Host-amino")
+		if err != nil {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		raw, err := base64.RawURLEncoding.Strict().DecodeString(c.Value)
+		if err != nil || len(raw) != 32 {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		h := sha256.Sum256(raw)
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		var id, email, displayName string
+		err = s.DB.QueryRow(ctx, "SELECT a.id,a.email,a.display_name FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()", h[:]).Scan(&id, &email, &displayName)
+		if err != nil {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, Identity{ID: id, Email: email, DisplayName: displayName})))
+	})
 }
+
 type identityKey struct{}
-type Identity struct {ID string;Email string}
-func Current(r *http.Request) Identity {v,_:=r.Context().Value(identityKey{}).(Identity);return v}
-func (s *Service) Logout(w http.ResponseWriter,r *http.Request){
- w.Header().Set("Cache-Control","no-store")
- c,err:=r.Cookie("__Host-amino")
- if err==nil {if raw,e:=base64.RawURLEncoding.Strict().DecodeString(c.Value);e==nil&&len(raw)==32 {h:=sha256.Sum256(raw);ctx,cancel:=context.WithTimeout(r.Context(),3*time.Second);defer cancel();_,_=s.DB.Exec(ctx,"UPDATE sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL",h[:])}}
- http.SetCookie(w,&http.Cookie{Name:"__Host-amino",Value:"",Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:-1})
- w.WriteHeader(http.StatusNoContent)
+type Identity struct {
+	ID          string
+	Email       string
+	DisplayName string
+}
+
+func Current(r *http.Request) Identity { v, _ := r.Context().Value(identityKey{}).(Identity); return v }
+func (s *Service) Logout(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	c, err := r.Cookie("__Host-amino")
+	if err == nil {
+		if raw, e := base64.RawURLEncoding.Strict().DecodeString(c.Value); e == nil && len(raw) == 32 {
+			h := sha256.Sum256(raw)
+			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+			defer cancel()
+			_, _ = s.DB.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL", h[:])
+		}
+	}
+	http.SetCookie(w, &http.Cookie{Name: "__Host-amino", Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	w.WriteHeader(http.StatusNoContent)
 }

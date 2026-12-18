@@ -160,9 +160,9 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 		}
 		after = parsed
 	}
-	query := "SELECT m.id,m.body,'Miembro-'||substr(a.id::text,1,6),m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50"
+	query := "SELECT m.id,m.body,a.display_name,m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50"
 	if after > 0 {
-		query = "SELECT m.id,m.body,'Miembro-'||substr(a.id::text,1,6),m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid AND m.id>$2 ORDER BY m.id ASC LIMIT 100"
+		query = "SELECT m.id,m.body,a.display_name,m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid AND m.id>$2 ORDER BY m.id ASC LIMIT 100"
 	}
 	var rows pgx.Rows
 	var e error
@@ -290,7 +290,7 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		e.Author = "Miembro-" + auth.Current(r).ID[:6]
+		e.Author = auth.Current(r).DisplayName
 		s.hub.broadcast(room, e)
 	}
 }
