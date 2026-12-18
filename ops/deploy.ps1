@@ -19,6 +19,11 @@ old=$(readlink /opt/amino/current || true)
 tar -xf "/tmp/amino-$sha.tar" -C "$b"
 cd "$b/backend"
 go build -trimpath -o "$b/amino" ./cmd/amino
+go build -trimpath -o "$b/migrate" ./cmd/migrate
+sudo -n install -d -m 0755 "/opt/amino/migrations/$sha"
+sudo -n install -m 0644 migrations/*.sql "/opt/amino/migrations/$sha/"
+sudo -n install -m 0755 "$b/migrate" /usr/local/libexec/amino-migrate
+sudo -n -u amino_migrator env AMINO_MIGRATIONS="/opt/amino/migrations/$sha" /usr/local/libexec/amino-migrate
 sudo -n install -d -m 0755 "/opt/amino/releases/$sha"
 sudo -n install -m 0755 "$b/amino" "/opt/amino/releases/$sha/amino"
 sudo -n install -m 0644 "$b/ops/amino.service" /etc/systemd/system/amino.service
