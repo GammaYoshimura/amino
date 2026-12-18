@@ -89,6 +89,26 @@ func (s *Service) alias(w http.ResponseWriter, r *http.Request) {
 	}
 	out(w, map[string]string{"community_id": request.CommunityID, "alias": request.Alias})
 }
+
+func (s *Service) saveCommunityBio(w http.ResponseWriter, r *http.Request) {
+	request, ok := parseBio(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	accountID := auth.Current(r).ID
+	err := s.saveBio(ctx, request.CommunityID, accountID, request.Bio, request.Language)
+	if errors.Is(err, errBioUnavailable) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	out(w, map[string]string{"community_id": request.CommunityID, "bio": request.Bio, "language": request.Language})
+}
 func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(q) > 80 {
