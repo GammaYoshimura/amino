@@ -303,6 +303,13 @@ class _HomePageState extends State<HomePage> {
           icon: const Icon(Icons.person_outline),
         ),
         IconButton(
+          tooltip: 'Dispositivos conectados',
+          icon: const Icon(Icons.devices_outlined),
+          onPressed: () => Navigator.of(context).push(
+            aminoRoute('/sessions', SessionsPage(api: widget.api)),
+          ),
+        ),
+        IconButton(
           onPressed: widget.logout,
           tooltip: 'Cerrar sesión',
           icon: const Icon(Icons.logout),
@@ -1175,6 +1182,117 @@ class CommentsPage extends StatefulWidget {
   final Map<String, dynamic> post;
   @override
   State<CommentsPage> createState() => _CommentsPageState();
+}
+
+class SessionsPage extends StatefulWidget {
+  const SessionsPage({super.key, required this.api});
+  final AuthApi api;
+
+  @override
+  State<SessionsPage> createState() => _SessionsPageState();
+}
+
+class _SessionsPageState extends State<SessionsPage> {
+  List<dynamic> sessions = [];
+  String? error;
+  bool loading = true;
+  String? revoking;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    try {
+      final result = await widget.api.sessions();
+      if (mounted)
+        setState(() {
+          sessions = result;
+          loading = false;
+          error = null;
+        });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          loading = false;
+          error = e.message;
+        });
+    }
+  }
+
+  Future<void> revoke(Map<String, dynamic> session) async {
+    final id = session['id'] as String?;
+    if (id == null || session['current'] == true || revoking != null) return;
+    setState(() {
+      revoking = id;
+      error = null;
+    });
+    try {
+      await widget.api.revokeSession(id);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => revoking = null);
+    }
+  }
+
+  String sessionDate(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return 'Fecha no disponible';
+    final local = date.toLocal();
+    final month = local.month.toString().padLeft(2, '0');
+    final day = local.day.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$day/$month/${local.year} · $hour:$minute';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Dispositivos conectados')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.all(Spacing.medium),
+              child: Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (!loading && sessions.isEmpty && error == null)
+            const ListTile(title: Text('No hay sesiones activas.')),
+          for (final item in sessions)
+            if (item is Map<String, dynamic>)
+              ListTile(
+                leading: const Icon(Icons.devices_outlined),
+                title: Text(
+                  '${item['device'] ?? 'Dispositivo'}${item['current'] == true ? ' · Este dispositivo' : ''}',
+                ),
+                subtitle: Text('Inicio: ${sessionDate(item['created_at'])}'),
+                trailing: item['current'] == true
+                    ? const Icon(Icons.check_circle_outline)
+                    : IconButton(
+                        tooltip: 'Cerrar esta sesión',
+                        onPressed: revoking == null ? () => revoke(item) : null,
+                        icon: revoking == item['id']
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.logout),
+                      ),
+              ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _CommentsPageState extends State<CommentsPage> {
