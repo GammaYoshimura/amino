@@ -155,6 +155,15 @@ class AuthApi {
           ))
           as Map<String, dynamic>;
 
+  Future<Map<String, dynamic>> communityProfile(
+    String communityId,
+    String accountId,
+  ) async =>
+      (await _send(
+            '/v1/profile?community_id=${Uri.encodeQueryComponent(communityId)}&account_id=${Uri.encodeQueryComponent(accountId)}',
+          ))
+          as Map<String, dynamic>;
+
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
 
