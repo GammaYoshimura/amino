@@ -61,6 +61,7 @@ type item struct {
 	Body       string
 	CreatedAt  time.Time
 	Author     string
+	AuthorID   string
 }
 
 func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http.Handler) {
@@ -293,7 +294,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 func (s *Service) recent(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, e := s.DB.Query(ctx, "SELECT p.id,p.community_id,c.name,p.title,p.body,p.created_at,a.display_name FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$1::uuid JOIN communities c ON c.id=p.community_id JOIN accounts a ON a.id=p.author_id WHERE p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", auth.Current(r).ID)
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.community_id,c.name,p.title,p.body,p.created_at,a.display_name,p.author_id FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$1::uuid JOIN communities c ON c.id=p.community_id JOIN accounts a ON a.id=p.author_id WHERE p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", auth.Current(r).ID)
 	if e != nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
@@ -307,11 +308,12 @@ func (s *Service) recent(w http.ResponseWriter, r *http.Request) {
 		Body          string    `json:"body"`
 		CreatedAt     time.Time `json:"created_at"`
 		Author        string    `json:"author"`
+		AuthorID      string    `json:"author_id"`
 	}
 	values := make([]recentItem, 0)
 	for rows.Next() {
 		var value recentItem
-		if rows.Scan(&value.ID, &value.CommunityID, &value.CommunityName, &value.Title, &value.Body, &value.CreatedAt, &value.Author) != nil {
+		if rows.Scan(&value.ID, &value.CommunityID, &value.CommunityName, &value.Title, &value.Body, &value.CreatedAt, &value.Author, &value.AuthorID) != nil {
 			http.Error(w, "unavailable", http.StatusServiceUnavailable)
 			return
 		}
@@ -435,7 +437,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 503)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -444,7 +446,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	v := make([]item, 0)
 	for rows.Next() {
 		var x item
-		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author) != nil {
+		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
@@ -516,7 +518,7 @@ func (s *Service) comments(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 404)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT c.id,c.body,c.created_at,a.display_name FROM comments c JOIN accounts a ON a.id=c.author_id WHERE c.post_id=$1::uuid AND c.deleted_at IS NULL ORDER BY c.created_at,c.id LIMIT 100", r.PathValue("id"))
+	rows, e := s.DB.Query(ctx, "SELECT c.id,c.body,c.created_at,a.display_name,c.author_id FROM comments c JOIN accounts a ON a.id=c.author_id WHERE c.post_id=$1::uuid AND c.deleted_at IS NULL ORDER BY c.created_at,c.id LIMIT 100", r.PathValue("id"))
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -525,7 +527,7 @@ func (s *Service) comments(w http.ResponseWriter, r *http.Request) {
 	v := make([]item, 0)
 	for rows.Next() {
 		var x item
-		if rows.Scan(&x.ID, &x.Body, &x.CreatedAt, &x.Author) != nil {
+		if rows.Scan(&x.ID, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}

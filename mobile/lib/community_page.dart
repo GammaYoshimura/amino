@@ -867,6 +867,20 @@ class _FeedPageState extends State<FeedPage> {
     );
   }
 
+  Future<void> showProfile(String accountId) async {
+    await Navigator.push(
+      context,
+      aminoRoute(
+        '/communities/profile',
+        CommunityProfilePage(
+          api: widget.api,
+          communityId: communityId,
+          accountId: accountId,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -934,9 +948,20 @@ class _FeedPageState extends State<FeedPage> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              value(post, 'author') as String? ?? '',
-                              style: Theme.of(context).textTheme.labelSmall,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed:
+                                    value(post, 'author_id') is String
+                                    ? () => showProfile(
+                                        value(post, 'author_id') as String,
+                                      )
+                                    : null,
+                                child: Text(
+                                  value(post, 'author') as String? ?? '',
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ),
                             ),
                           ),
                           TextButton.icon(
@@ -1373,6 +1398,127 @@ class SessionsPage extends StatefulWidget {
 
   @override
   State<SessionsPage> createState() => _SessionsPageState();
+}
+
+class CommunityProfilePage extends StatefulWidget {
+  const CommunityProfilePage({
+    super.key,
+    required this.api,
+    required this.communityId,
+    required this.accountId,
+  });
+  final AuthApi api;
+  final String communityId;
+  final String accountId;
+
+  @override
+  State<CommunityProfilePage> createState() => _CommunityProfilePageState();
+}
+
+class _CommunityProfilePageState extends State<CommunityProfilePage> {
+  Map<String, dynamic>? profile;
+  String? error;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.communityProfile(
+        widget.communityId,
+        widget.accountId,
+      );
+      if (mounted)
+        setState(() {
+          profile = result;
+          loading = false;
+        });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          loading = false;
+          error = e.message;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Perfil en la comunidad')),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : error != null
+        ? Center(
+            child: AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              onRetry: load,
+            ),
+          )
+        : Padding(
+            padding: const EdgeInsets.all(Spacing.large),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: CircleAvatar(
+                    radius: 36,
+                    child: Text(
+                      ((profile?['alias'] as String?) ??
+                              (profile?['display_name'] as String?) ??
+                              'A')
+                          .characters
+                          .first
+                          .toUpperCase(),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Spacing.medium),
+                Center(
+                  child: Text(
+                    profile?['alias'] as String? ??
+                        profile?['display_name'] as String? ??
+                        'Miembro',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                if (profile?['alias'] != null) ...[
+                  const SizedBox(height: Spacing.xsmall),
+                  Center(
+                    child: Text(
+                      profile?['display_name'] as String? ?? '',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: Spacing.large),
+                Text('Biografía', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: Spacing.small),
+                Text(
+                  (profile?['bio'] as String?)?.isNotEmpty == true
+                      ? profile!['bio'] as String
+                      : 'Todavía no ha añadido una biografía.',
+                ),
+                const SizedBox(height: Spacing.medium),
+                Text(
+                  'Idioma: ${profile?['language'] as String? ?? 'es'}',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ],
+            ),
+          ),
+  );
 }
 
 class _SessionsPageState extends State<SessionsPage> {
