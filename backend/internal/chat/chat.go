@@ -62,28 +62,40 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("GET /ws", authed(http.HandlerFunc(s.socket)))
 }
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("community_id")))
+	if communityID != "" && !uuidPattern.MatchString(communityID) {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.community_id FROM chats c JOIN memberships cm ON cm.community_id=c.community_id AND cm.account_id=$1::uuid WHERE ($2='' OR c.community_id=$2::uuid) ORDER BY c.created_at DESC LIMIT 100", auth.Current(r).ID, r.URL.Query().Get("community_id"))
+	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.community_id,COUNT(chat_member.account_id)::int FROM chats c JOIN memberships cm ON cm.community_id=c.community_id AND cm.account_id=$1::uuid LEFT JOIN chat_members chat_member ON chat_member.chat_id=c.id WHERE ($2='' OR c.community_id=$2::uuid) GROUP BY c.id ORDER BY c.created_at DESC,c.id DESC LIMIT 100", auth.Current(r).ID, communityID)
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
 	}
 	defer rows.Close()
 	type item struct {
-		ID          string
-		Name        string
-		CommunityID string
+		ID           string `json:"id"`
+		Name         string `json:"name"`
+		CommunityID  string `json:"community_id"`
+		Participants int    `json:"participants"`
 	}
 	out := make([]item, 0)
 	for rows.Next() {
 		var v item
-		if rows.Scan(&v.ID, &v.Name, &v.CommunityID) != nil {
+		if rows.Scan(&v.ID, &v.Name, &v.CommunityID, &v.Participants) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
 		out = append(out, v)
 	}
+	if rows.Err() != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(out)
 }
 func (s *Service) create(w http.ResponseWriter, r *http.Request) {
