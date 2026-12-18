@@ -438,7 +438,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       subscription = socket!.listen((data) {
         if (data is String) { try { final item = jsonDecode(data); if (item is Map<String, dynamic> && mounted) setState(() => _addMessage(item)); } catch (_) {} }
       }, onError: (_) { if (mounted) setState(() => error = 'Se perdió la conexión en tiempo real.'); }, onDone: () { if (mounted) setState(() => error = 'Chat desconectado.'); });
-      final history = await widget.api.chatMessages(chatId);
+      int? lastId;
+      for (final item in messages) {
+        final id = int.tryParse(value(item, 'id')?.toString() ?? '');
+        if (id != null && (lastId == null || id > lastId)) lastId = id;
+      }
+      final history = await widget.api.chatMessages(chatId, after: lastId);
       if (!mounted) return;
       setState(() { for (final item in history.whereType<Map<String, dynamic>>()) _addMessage(item); loading = false; });
     } on AuthException catch (e) { if (mounted) setState(() { error = e.message; loading = false; }); }

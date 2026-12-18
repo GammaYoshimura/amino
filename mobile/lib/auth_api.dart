@@ -151,8 +151,8 @@ class AuthApi {
   Future<void> joinChat(String chatId) async =>
       _send('/v1/chats/$chatId/join', method: 'POST');
 
-  Future<List<dynamic>> chatMessages(String chatId) async =>
-      (await _send('/v1/chats/$chatId/messages')) as List<dynamic>;
+  Future<List<dynamic>> chatMessages(String chatId, {int? after}) async =>
+      (await _send('/v1/chats/$chatId/messages${after == null ? '' : '?after=$after'}')) as List<dynamic>;
 
   Future<WebSocket> connectChat(String chatId) async {
     final cookie = await storage.read(key: _cookieKey);

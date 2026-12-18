@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/GammaYoshimura/amino/backend/internal/auth"
 	"github.com/gorilla/websocket"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -149,7 +151,26 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 404)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT m.id,m.body,'Miembro-'||substr(a.id::text,1,6),m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50", r.PathValue("id"))
+	after := int64(0)
+	if raw := r.URL.Query().Get("after"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed < 0 {
+			http.Error(w, "invalid cursor", http.StatusBadRequest)
+			return
+		}
+		after = parsed
+	}
+	query := "SELECT m.id,m.body,'Miembro-'||substr(a.id::text,1,6),m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50"
+	if after > 0 {
+		query = "SELECT m.id,m.body,'Miembro-'||substr(a.id::text,1,6),m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid AND m.id>$2 ORDER BY m.id ASC LIMIT 100"
+	}
+	var rows pgx.Rows
+	var e error
+	if after > 0 {
+		rows, e = s.DB.Query(ctx, query, r.PathValue("id"), after)
+	} else {
+		rows, e = s.DB.Query(ctx, query, r.PathValue("id"))
+	}
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -164,8 +185,10 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, v)
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
+	if after == 0 {
+		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+			out[i], out[j] = out[j], out[i]
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
