@@ -351,49 +351,79 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> publish() async {
     final title = TextEditingController();
     final body = TextEditingController();
+    var saving = false;
+    String? dialogError;
+    String? idempotencyKey;
     final approved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
         title: const Text('Nueva publicación'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: title,
+              enabled: !saving,
+              onChanged: (_) => idempotencyKey = null,
+              maxLength: 120,
               decoration: const InputDecoration(labelText: 'Título'),
             ),
             TextField(
               controller: body,
+              enabled: !saving,
               minLines: 3,
               maxLines: 6,
+              maxLength: 12000,
+              onChanged: (_) => idempotencyKey = null,
               decoration: const InputDecoration(
                 labelText: '¿Qué quieres compartir?',
               ),
             ),
+            if (dialogError != null)
+              Text(
+                dialogError!,
+                style: TextStyle(color: Theme.of(dialogContext).colorScheme.error),
+              ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Publicar'),
+            onPressed: saving ? null : () async {
+              if (title.text.trim().isEmpty || body.text.trim().isEmpty) {
+                updateDialog(() => dialogError = 'Escribe un título y el contenido.');
+                return;
+              }
+              updateDialog(() { saving = true; dialogError = null; });
+              try {
+                idempotencyKey ??= widget.api.newIdempotencyKey();
+                await widget.api.publish(
+                  communityId,
+                  title.text,
+                  body.text,
+                  idempotencyKey: idempotencyKey,
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } on AuthException catch (e) {
+                if (dialogContext.mounted) {
+                  updateDialog(() { dialogError = e.message; saving = false; });
+                }
+              }
+            },
+            child: Text(saving ? 'Publicando…' : 'Publicar'),
           ),
         ],
       ),
     );
+    title.dispose();
+    body.dispose();
     if (approved != true) return;
-    try {
-      await widget.api.publish(communityId, title.text, body.text);
-      await refresh();
-    } on AuthException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-    }
+    await refresh();
   }
 
   Future<void> showComments(Map<String, dynamic> post) async {
