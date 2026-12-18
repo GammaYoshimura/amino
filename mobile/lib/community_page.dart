@@ -109,9 +109,10 @@ class _HomePageState extends State<HomePage> {
   Future<void> create() async {
     final name = TextEditingController();
     final slug = TextEditingController();
+    var visibility = 'public';
     final approved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => StatefulBuilder(builder: (context, updateDialog) => AlertDialog(
         title: const Text('Crear comunidad'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -123,6 +124,15 @@ class _HomePageState extends State<HomePage> {
             TextField(
               controller: slug,
               decoration: const InputDecoration(labelText: 'Dirección'),
+            ),
+            const SizedBox(height: Spacing.medium),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'public', label: Text('Pública'), icon: Icon(Icons.public)),
+                ButtonSegment(value: 'private', label: Text('Privada'), icon: Icon(Icons.lock_outline)),
+              ],
+              selected: {visibility},
+              onSelectionChanged: (selected) => updateDialog(() => visibility = selected.first),
             ),
           ],
         ),
@@ -136,17 +146,20 @@ class _HomePageState extends State<HomePage> {
             child: const Text('Crear'),
           ),
         ],
-      ),
+      )),
     );
-    if (approved != true) return;
+    if (approved != true) { name.dispose(); slug.dispose(); return; }
     try {
-      await widget.api.createCommunity(name.text, slug.text);
+      await widget.api.createCommunity(name.text, slug.text, visibility: visibility);
       await refresh();
     } on AuthException catch (e) {
       if (mounted)
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      name.dispose();
+      slug.dispose();
     }
   }
 

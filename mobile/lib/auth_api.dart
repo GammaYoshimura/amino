@@ -113,11 +113,12 @@ class AuthApi {
   Future<Map<String, dynamic>> createCommunity(
     String name,
     String slug,
+    {String visibility = 'public'},
   ) async =>
       (await _send(
             '/v1/communities',
             method: 'POST',
-            body: {'name': name, 'slug': slug, 'visibility': 'public'},
+            body: {'name': name, 'slug': slug, 'visibility': visibility},
           ))
           as Map<String, dynamic>;
 
