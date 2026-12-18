@@ -1011,6 +1011,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           _addMessage(item);
         loading = false;
       });
+      _sendPending();
     } on AuthException catch (e) {
       if (mounted)
         setState(() {
