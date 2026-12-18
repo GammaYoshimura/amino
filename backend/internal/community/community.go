@@ -46,6 +46,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	s := &Service{DB: db}
 	m.Handle("GET /v1/communities", authed(http.HandlerFunc(s.list)))
 	m.Handle("GET /v1/discover", authed(http.HandlerFunc(s.discover)))
+	m.Handle("GET /v1/recent", authed(http.HandlerFunc(s.recent)))
 	m.Handle("POST /v1/communities", authed(http.HandlerFunc(s.create)))
 	m.Handle("POST /v1/communities/{id}/join", authed(http.HandlerFunc(s.join)))
 	m.Handle("GET /v1/communities/{id}/posts", authed(http.HandlerFunc(s.feed)))
@@ -136,6 +137,41 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out(w, v)
 }
+
+func (s *Service) recent(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.community_id,c.name,p.title,p.body,p.created_at,a.display_name FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$1::uuid JOIN communities c ON c.id=p.community_id JOIN accounts a ON a.id=p.author_id WHERE p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", auth.Current(r).ID)
+	if e != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	defer rows.Close()
+	type recentItem struct {
+		ID            string    `json:"id"`
+		CommunityID   string    `json:"community_id"`
+		CommunityName string    `json:"community_name"`
+		Title         string    `json:"title"`
+		Body          string    `json:"body"`
+		CreatedAt     time.Time `json:"created_at"`
+		Author        string    `json:"author"`
+	}
+	values := make([]recentItem, 0)
+	for rows.Next() {
+		var value recentItem
+		if rows.Scan(&value.ID, &value.CommunityID, &value.CommunityName, &value.Title, &value.Body, &value.CreatedAt, &value.Author) != nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		values = append(values, value)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	out(w, values)
+}
+
 func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	var x input
 	if !decode(w, r, &x) {
