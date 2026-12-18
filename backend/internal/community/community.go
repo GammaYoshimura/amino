@@ -280,13 +280,20 @@ func (s *Service) post(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 404)
 		return
 	}
-	var id string
-	if e := s.DB.QueryRow(ctx, "INSERT INTO posts(community_id,author_id,title,body) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id", r.PathValue("id"), auth.Current(r).ID, x.Title, x.Body).Scan(&id); e != nil {
+	id, e := s.createPost(ctx, r.PathValue("id"), auth.Current(r).ID, x.Title, x.Body)
+	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
 	}
 	out(w, map[string]string{"id": id})
 }
+
+func (s *Service) createPost(ctx context.Context, communityID, authorID, title, body string) (string, error) {
+	var id string
+	e := s.DB.QueryRow(ctx, "INSERT INTO posts(community_id,author_id,title,body) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id", communityID, authorID, title, body).Scan(&id)
+	return id, e
+}
+
 func (s *Service) comments(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
