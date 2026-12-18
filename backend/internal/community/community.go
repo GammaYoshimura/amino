@@ -186,16 +186,21 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	out(w, map[string]string{"id": id, "name": x.Name, "slug": x.Slug, "visibility": x.Visibility})
 }
 func (s *Service) join(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(r.PathValue("id"))
+	if !requestKeyPattern.MatchString(communityID) {
+		http.Error(w, "community unavailable", http.StatusNotFound)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	tag, e := s.DB.Exec(ctx, "INSERT INTO memberships(community_id,account_id) SELECT id,$2::uuid FROM communities WHERE id=$1::uuid AND visibility='public' ON CONFLICT DO NOTHING", r.PathValue("id"), auth.Current(r).ID)
+	tag, e := s.DB.Exec(ctx, "INSERT INTO memberships(community_id,account_id) SELECT id,$2::uuid FROM communities WHERE id=$1::uuid AND visibility='public' ON CONFLICT DO NOTHING", communityID, auth.Current(r).ID)
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
 	}
 	if tag.RowsAffected() == 0 {
 		var ok bool
-		e = s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)", r.PathValue("id"), auth.Current(r).ID).Scan(&ok)
+		e = s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)", communityID, auth.Current(r).ID).Scan(&ok)
 		if e != nil || !ok {
 			http.Error(w, "community unavailable", 404)
 			return
