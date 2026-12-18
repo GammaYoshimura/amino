@@ -54,6 +54,8 @@ class AuthApi {
           409 =>
             path == '/auth/register'
                 ? 'Ya existe una cuenta con ese correo.'
+                : path.endsWith('/comments')
+                ? 'La clave del comentario ya se usó con otro contenido.'
                 : path.contains('/posts')
                 ? 'La clave de publicación ya se usó con otro contenido.'
                 : path == '/v1/chats'
@@ -177,8 +179,18 @@ class AuthApi {
   Future<List<dynamic>> comments(String postId) async =>
       (await _send('/v1/posts/$postId/comments')) as List<dynamic>;
 
-  Future<void> comment(String postId, String body) async =>
-      _send('/v1/posts/$postId/comments', method: 'POST', body: {'body': body});
+  Future<Map<String, dynamic>> comment(
+    String postId,
+    String body, {
+    String? idempotencyKey,
+  }) async =>
+      (await _send(
+            '/v1/posts/$postId/comments',
+            method: 'POST',
+            body: {'body': body},
+            headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
+          ))
+          as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> dailyStatus() async =>
       (await _send('/v1/checkin')) as Map<String, dynamic>;
