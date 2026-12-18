@@ -665,7 +665,7 @@ Reduce el riesgo antes de habilitar el siguiente cambio. **Aceptación** — El 
 
 Paso 131 · Contrato · XS · R · entrar · Depende de SEC011
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye sala, miembro y un ejemplo con participante activo.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato de `POST /v1/chats/{chat_id}/join` incluye sala, miembro y un ejemplo con participante activo.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 

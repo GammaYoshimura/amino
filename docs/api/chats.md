@@ -37,3 +37,7 @@ La consulta excluye las comunidades donde la cuenta no es miembro, incluidas las
 ## Enviar texto en vivo
 
 `GET /ws?chat_id={uuid}` abre WSS con una sesión Amino válida y membresía activa en la sala y comunidad. El cliente envía `{"body":"Hola","nonce":"uuid"}`. El servidor persiste cada mensaje y devuelve eventos con secuencia `id`; el `nonce` permite confirmar y reintentar un envío sin crear otro mensaje.
+
+## Entrar en una sala
+
+`POST /v1/chats/{chat_id}/join` requiere sesión y membresía activa en la comunidad de la sala. No recibe cuerpo. La clave primaria de `(chat_id, account_id)` hace seguro repetir la solicitud; la API responde `204` cuando la cuenta ya pertenece a la sala o acaba de entrar. Sala inexistente y cuenta sin acceso comparten el `404` genérico.
