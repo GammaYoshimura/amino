@@ -1,6 +1,6 @@
 # Amino · Roadmap de desarrollo
 
-**2.231 micromilestones en seis olas** · 186 recorridos funcionales · Todo pendiente de ejecución.
+**2.231 micromilestones en seis olas** · 186 recorridos funcionales · El estado vigente está en [seguimiento.csv](seguimiento.csv).
 
 Lee la [política de seguridad obligatoria](../SECURITY.md) antes de empezar. Cada ID incluye su control mínimo y requiere evidencia. Los 24 ID SEC añaden controles específicos y revisiones de cierre.
 
@@ -17,12 +17,20 @@ Empieza por [la Ola 0](ola-0.md). El número de paso da el orden recomendado. Pa
 | 4 | [Retención y gamificación](ola-4.md) | 1500–2040 | 541 | 1310 |
 | 5 | [Multimedia y economía opcional](ola-5.md) | 2041–2231 | 191 | 470 |
 
+## Registro de avance obligatorio
+
+- `seguimiento.csv` es el único registro oficial y versionado. No uses copias locales ni archivos ignorados para contar avance. Cada ID aparece una sola vez.
+- Después de cada micromilestone, actualiza su fila en `seguimiento.csv` con estado, SHA del commit de implementación en GitHub y evidencia breve, comprobable y sin secretos. Sube también esa actualización al repositorio. El registro del avance va en un commit posterior al commit cuyo SHA documenta.
+- Marca `Hecho` solo cuando el entregable y el criterio de aceptación estén satisfechos, el commit esté publicado y cualquier despliegue o compilación requerido por `Entrega` esté confirmado. Si queda una prueba, integración, revisión, ensayo de restauración o dependencia externa pendiente, conserva el estado `Pendiente` y describe el bloqueo en Evidencia.
+- Cuenta el avance desde `seguimiento.csv`, nunca desde memoria, número de commits, builds o pasos alcanzados. Ejecuta `python roadmap/resumen.py` para validar IDs únicos, campos y que toda fila `Hecho` tenga SHA y evidencia. Informa por separado micromilestones completados y commits, porque no son la misma medida.
+- Para reconstruir el estado, exige evidencia trazable. No marques como hecho código que ya existía antes del trabajo registrado ni infieras tareas completadas por similitud o por estar en un paso posterior.
+
 ## Cómo cerrar cada ID
 
-1. Aplica la política de seguridad y registra la prueba del control en Evidencia. Ejecuta las pruebas del cambio y comprueba su criterio de aceptación. XS estima 1 hora, S 2 horas y M 4 horas. Incluye la entrega. Si supera cuatro horas, divide el trabajo antes de empezar.
+1. Aplica la política de seguridad y registra la evidencia del control en Evidencia. Ejecuta las pruebas del cambio y comprueba su criterio de aceptación cuando estén autorizadas. XS estima 1 hora, S 2 horas y M 4 horas. Incluye la entrega. Si supera cuatro horas, divide el trabajo antes de empezar.
 2. Crea un commit propio con el formato `[ID] descripción` y haz push a [GammaYoshimura/amino](https://github.com/GammaYoshimura/amino) en main. El repositorio parte vacío. Verifica el SHA en el remoto antes de cerrar cada ID, también para documentación. No acumules cambios hasta el fin de la ola.
 3. **P** implica instalar o desplegar el cambio aplicable mediante `ssh amino`. Durante la preparación, verifica cada componente por separado. Desde que exista servicio, comprueba la revisión activa, su salud y la función modificada. **F** requiere la prueba pertinente en Flutter. **R** requiere guardar el resultado de la revisión o prueba. Si un ID de cualquier tipo modifica el servidor, aplica también P.
-4. Registra el SHA y una evidencia sin secretos en la copia de trabajo del CSV. Un fallo de prueba, push o despliegue deja la tarea pendiente. Conserva el seguimiento fuera del commit cuyo SHA se registra.
+4. Registra el SHA y una evidencia sin secretos en `seguimiento.csv` después de confirmar el commit de implementación remoto. Sube la actualización del registro en un commit posterior. Un fallo de aceptación, push o despliegue deja la tarea pendiente.
 
 ## Decisiones de planificación
 

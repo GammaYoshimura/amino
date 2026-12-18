@@ -20,6 +20,5 @@ local.properties
 .vscode/
 .secrets/
 .private/
-roadmap/progreso.csv
 
 builds/*.apk
