@@ -1,5 +1,7 @@
-import 'theme.dart';
 import 'package:flutter/material.dart';
+
+import 'access.dart';
+import 'theme.dart';
 
 void main() => runApp(const AminoApp());
 
@@ -12,9 +14,7 @@ class AminoApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: aminoTheme(Brightness.light),
     darkTheme: aminoTheme(Brightness.dark),
-    home: const Scaffold(
-      body: SafeArea(child: Center(child: Brand())),
-    ),
+    home: const AccessPage(brand: Brand()),
   );
 }
 
