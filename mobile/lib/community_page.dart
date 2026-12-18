@@ -179,6 +179,34 @@ class _HomePageState extends State<HomePage> {
     if (approved == true) await refresh();
   }
 
+  Future<void> chooseCommunityAction() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add_circle_outline),
+              title: const Text('Crear comunidad'),
+              onTap: () => Navigator.pop(context, 'create'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.explore_outlined),
+              title: const Text('Unirme a una comunidad'),
+              onTap: () => Navigator.pop(context, 'join'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'create') {
+      await create();
+    } else if (action == 'join') {
+      setState(() => selectedTab = 1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -193,9 +221,9 @@ class _HomePageState extends State<HomePage> {
       ],
     ),
     floatingActionButton: selectedTab == 0 ? FloatingActionButton.extended(
-      onPressed: create,
+      onPressed: chooseCommunityAction,
       icon: const Icon(Icons.add),
-      label: const Text('Crear'),
+      label: const Text('Crear o unirte'),
     ) : null,
     body: IndexedStack(
       index: selectedTab,
@@ -690,6 +718,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<dynamic> results = [];
   String? error;
   bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    search();
+  }
 
   Future<void> search() async {
     setState(() {
