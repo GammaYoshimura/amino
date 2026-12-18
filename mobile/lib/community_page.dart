@@ -714,7 +714,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   Future<void> join(Map<String, dynamic> item) async {
     try {
-      await widget.api.joinCommunity(value(item, 'id') as String);
+      final membership = await widget.api.joinCommunity(
+        value(item, 'id') as String,
+      );
+      if (value(membership, 'status') != 'active') {
+        throw const AuthException('No se pudo confirmar la membresía.');
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

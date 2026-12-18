@@ -137,8 +137,9 @@ class AuthApi {
     return '${value.substring(0, 8)}-${value.substring(8, 12)}-${value.substring(12, 16)}-${value.substring(16, 20)}-${value.substring(20)}';
   }
 
-  Future<void> joinCommunity(String id) async =>
-      _send('/v1/communities/$id/join', method: 'POST');
+  Future<Map<String, dynamic>> joinCommunity(String id) async =>
+      (await _send('/v1/communities/$id/join', method: 'POST'))
+          as Map<String, dynamic>;
 
   Future<List<dynamic>> feed(String id) async =>
       (await _send('/v1/communities/$id/posts')) as List<dynamic>;
