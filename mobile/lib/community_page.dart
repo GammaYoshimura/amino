@@ -839,7 +839,13 @@ class _FeedPageState extends State<FeedPage> {
                           });
                       }
                     },
-              child: Text(saving ? 'Guardando…' : 'Guardar'),
+              child: Text(
+                saving
+                    ? 'Guardando…'
+                    : dialogError == null
+                    ? 'Guardar'
+                    : 'Reintentar',
+              ),
             ),
           ],
         ),
