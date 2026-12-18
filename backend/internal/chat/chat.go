@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var uuidPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 type Service struct {
 	DB  *pgxpool.Pool
@@ -79,6 +82,10 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 func (s *Service) create(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
 	var in struct {
 		CommunityID string `json:"community_id"`
 		Name        string `json:"name"`
@@ -95,8 +102,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
+	in.CommunityID = strings.ToLower(strings.TrimSpace(in.CommunityID))
 	in.Name = strings.TrimSpace(in.Name)
-	if len(in.Name) < 2 || len(in.Name) > 60 {
+	if !uuidPattern.MatchString(in.CommunityID) || len(in.Name) < 2 || len(in.Name) > 60 {
 		http.Error(w, "invalid request", 400)
 		return
 	}
