@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/mail"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,38 @@ func New(db *pgxpool.Pool) *Service {
 type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+var sessionIDPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+type revokeSessionInput struct {
+	SessionID string `json:"session_id"`
+}
+
+func parseRevokeSession(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return "", false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	var input revokeSessionInput
+	if d.Decode(&input) != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return "", false
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return "", false
+	}
+	input.SessionID = strings.ToLower(strings.TrimSpace(input.SessionID))
+	if !sessionIDPattern.MatchString(input.SessionID) {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return "", false
+	}
+	return input.SessionID, true
 }
 
 func parse(w http.ResponseWriter, r *http.Request) (credentials, bool) {
