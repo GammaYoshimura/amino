@@ -3,6 +3,7 @@ package community
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -77,11 +78,20 @@ func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	out(w, values)
 }
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return false
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16384)
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil {
 		http.Error(w, "invalid request", 400)
+		return false
+	}
+	var extra any
+	if d.Decode(&extra) != io.EOF {
+		http.Error(w, "invalid request", http.StatusBadRequest)
 		return false
 	}
 	return true
