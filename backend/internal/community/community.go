@@ -21,6 +21,7 @@ var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
 var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 var errCommunityUnavailable = errors.New("community unavailable")
 var errIdempotencyConflict = errors.New("idempotency key reused")
+var errCommentUnavailable = errors.New("comment unavailable")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -393,11 +394,23 @@ func (s *Service) comment(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	var id string
-	e := s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,author_id,body) SELECT p.id,$2::uuid,$3 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", r.PathValue("id"), auth.Current(r).ID, x.Body).Scan(&id)
+	id, e := s.createComment(ctx, r.PathValue("id"), auth.Current(r).ID, x.Body)
 	if e != nil {
-		http.Error(w, "unavailable", 404)
+		if errors.Is(e, errCommentUnavailable) {
+			http.Error(w, "unavailable", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	out(w, map[string]string{"id": id})
+}
+
+func (s *Service) createComment(ctx context.Context, postID, authorID, body string) (string, error) {
+	var id string
+	e := s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,author_id,body) SELECT p.id,$2::uuid,$3 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", postID, authorID, body).Scan(&id)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return "", errCommentUnavailable
+	}
+	return id, e
 }
