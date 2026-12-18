@@ -1,0 +1,99 @@
+name: Build Amino
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amino-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Go linux/arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: Compile Go services
+        working-directory: backend
+        env:
+          CGO_ENABLED: 0
+          GOOS: linux
+          GOARCH: arm64
+        run: |
+          mkdir -p ../out/backend
+          go build -trimpath -o ../out/backend/amino ./cmd/amino
+          go build -trimpath -o ../out/backend/amino-migrate ./cmd/migrate
+          printf '%s\n' "$GITHUB_SHA" > ../out/backend/SOURCE_SHA
+          cd ../out/backend
+          sha256sum amino amino-migrate > SHA256SUMS
+
+      - name: Save backend build
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: amino-${{ github.sha }}-linux-arm64
+          path: out/backend/
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    name: Flutter Android arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          cache: false
+
+      - name: Resolve Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Compile Android APK
+        working-directory: mobile
+        run: flutter build apk --debug --split-per-abi --target-platform android-arm64 --no-pub
+
+      - name: Prepare source-bound APK
+        working-directory: mobile
+        run: |
+          mkdir -p ../out/android
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk ../out/android/amino.apk
+          printf '%s\n' "$GITHUB_SHA" > ../out/android/SOURCE_SHA
+          cd ../out/android
+          sha256sum amino.apk > SHA256SUMS
+
+      - name: Save Android APK
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: amino-${{ github.sha }}-android-arm64
+          path: out/android/
+          if-no-files-found: error
+          retention-days: 30

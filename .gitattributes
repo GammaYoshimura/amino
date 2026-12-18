@@ -6,6 +6,7 @@
 *.txt text eol=lf
 *.dart text eol=lf
 *.go text eol=lf
+*.yml text eol=lf
 backend/migrations/*.sql text eol=lf
 ops/*.env.example text eol=lf
 *.png binary
