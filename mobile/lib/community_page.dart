@@ -697,37 +697,85 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> create() async {
     final name = TextEditingController();
+    var saving = false;
+    String? dialogError;
+    String? idempotencyKey;
     final accepted = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nueva sala'),
-        content: TextField(
-          controller: name,
-          maxLength: 60,
-          decoration: const InputDecoration(labelText: 'Nombre de la sala'),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          title: const Text('Nueva sala'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                enabled: !saving,
+                maxLength: 60,
+                onChanged: (_) => idempotencyKey = null,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre de la sala',
+                ),
+              ),
+              if (dialogError != null)
+                Text(
+                  dialogError!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (name.text.trim().length < 2) {
+                        updateDialog(
+                          () =>
+                              dialogError = 'Escribe al menos dos caracteres.',
+                        );
+                        return;
+                      }
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        idempotencyKey ??= widget.api.newIdempotencyKey();
+                        await widget.api.createChat(
+                          communityId,
+                          name.text,
+                          idempotencyKey: idempotencyKey,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, true);
+                        }
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted) {
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                        }
+                      }
+                    },
+              child: Text(saving ? 'Creando…' : 'Crear'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Crear'),
-          ),
-        ],
       ),
     );
-    if (accepted != true) return;
-    try {
-      await widget.api.createChat(communityId, name.text);
-      await refresh();
-    } on AuthException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-    }
+    name.dispose();
+    if (accepted == true) await refresh();
   }
 
   @override
