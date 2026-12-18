@@ -8,12 +8,17 @@ if ($resolved -ne $remoteSha) { throw 'Despliega solo el SHA actual verificado d
 $bundle = Join-Path ([System.IO.Path]::GetTempPath()) "amino-$resolved.tar"
 git archive --format=tar -o $bundle $resolved backend ops/amino.service ops/amino.env.example
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el artefacto.' }
+$digest = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
 scp $bundle "amino:/tmp/amino-$resolved.tar"
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo transferir el artefacto.' }
 $script = @'
 set -eu
 sha=$1
+digest=$2
 case "$sha" in *[!0-9a-f]*|'') exit 1 ;; esac
+case "$digest" in *[!0-9a-f]*|'') exit 1 ;; esac
+test "${#digest}" -eq 64
+printf '%s  %s\n' "$digest" "/tmp/amino-$sha.tar" | sha256sum --check --status
 b=$(mktemp -d)
 old=$(readlink /opt/amino/current || true)
 tar -xf "/tmp/amino-$sha.tar" -C "$b"
@@ -43,7 +48,7 @@ fi
 sudo -n systemctl is-active --quiet amino
 printf '%s\n' "$sha"
 '@
-$script | ssh amino "sh -s -- $resolved"
+$script | ssh amino "sh -s -- $resolved $digest"
 if ($LASTEXITCODE -ne 0) { throw 'El despliegue no superó la comprobación de salud.' }
 curl.exe --fail --silent https://amino.albertosolar.me/health | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'El servicio no responde por HTTPS.' }
