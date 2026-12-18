@@ -59,6 +59,7 @@ type item struct {
 func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http.Handler) {
 	s := &Service{DB: db}
 	m.Handle("POST /v1/alias", authed(http.HandlerFunc(s.alias)))
+	m.Handle("POST /v1/bio", authed(http.HandlerFunc(s.saveCommunityBio)))
 	m.Handle("GET /v1/communities", authed(http.HandlerFunc(s.list)))
 	m.Handle("GET /v1/discover", authed(http.HandlerFunc(s.discover)))
 	m.Handle("GET /v1/recent", authed(http.HandlerFunc(s.recent)))
