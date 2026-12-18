@@ -261,6 +261,17 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
+func (s *Service) persistMessage(ctx context.Context, room, accountID, body, nonce string, requestHash []byte) (event, error) {
+	var result event
+	var err error
+	if nonce == "" {
+		err = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, accountID, body).Scan(&result.ID, &result.Body, &result.CreatedAt)
+	} else {
+		err = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body,client_nonce,request_hash) VALUES($1::uuid,$2::uuid,$3,$4::uuid,$5) RETURNING id,body,created_at,client_nonce", room, accountID, body, nonce, requestHash).Scan(&result.ID, &result.Body, &result.CreatedAt, &result.Nonce)
+	}
+	return result, err
+}
+
 func (h *Hub) add(room string, c *client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -358,13 +369,7 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 		lastMessage = time.Now()
 		ctx, cancel = context.WithTimeout(r.Context(), 4*time.Second)
 		requestHash := sha256.Sum256([]byte(in.Body))
-		var e event
-		var persistErr error
-		if in.Nonce == "" {
-			persistErr = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, auth.Current(r).ID, in.Body).Scan(&e.ID, &e.Body, &e.CreatedAt)
-		} else {
-			persistErr = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body,client_nonce,request_hash) VALUES($1::uuid,$2::uuid,$3,$4::uuid,$5) RETURNING id,body,created_at,client_nonce", room, auth.Current(r).ID, in.Body, in.Nonce, requestHash[:]).Scan(&e.ID, &e.Body, &e.CreatedAt, &e.Nonce)
-		}
+		e, persistErr := s.persistMessage(ctx, room, auth.Current(r).ID, in.Body, in.Nonce, requestHash[:])
 		cancel()
 		if persistErr != nil {
 			return
