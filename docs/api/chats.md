@@ -33,3 +33,7 @@ Repetir una solicitud con la misma clave y contenido devuelve el mismo identific
 ```
 
 La consulta excluye las comunidades donde la cuenta no es miembro, incluidas las privadas. El total cuenta miembros de la sala, no miembros de la comunidad.
+
+## Enviar texto en vivo
+
+`GET /ws?chat_id={uuid}` abre WSS con una sesión Amino válida y membresía activa en la sala y comunidad. El cliente envía `{"body":"Hola","nonce":"uuid"}`. El servidor persiste cada mensaje y devuelve eventos con secuencia `id`; el `nonce` permite confirmar y reintentar un envío sin crear otro mensaje.

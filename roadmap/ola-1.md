@@ -900,7 +900,7 @@ Completa el recorrido de entrar en sala. **Aceptación** — wss://amino.alberto
 
 Paso 160 · Contrato · XS · R · mensajes · Depende de A007, A010, G017, G018, G019, G020, G021, G022, UI008
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye sala, texto, nonce y un ejemplo con mensaje persistido con secuencia.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato WSS documenta sala, texto, nonce y un ejemplo con mensaje persistido con secuencia.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 
