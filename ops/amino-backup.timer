@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted Amino database backup
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=amino-backup.service
+
+[Install]
+WantedBy=timers.target
