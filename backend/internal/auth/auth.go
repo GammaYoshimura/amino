@@ -156,7 +156,7 @@ func (s *Service) createSession(ctx context.Context, id string) (string, error) 
 
 func (s *Service) revokeSession(ctx context.Context, sessionID string) error {
 	var id string
-	if err := s.DB.QueryRow(ctx, "UPDATE sessions SET revoked_at=now() WHERE id=$1::uuid RETURNING id", sessionID).Scan(&id); err != nil {
+	if err := s.DB.QueryRow(ctx, "UPDATE sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE id=$1::uuid RETURNING id", sessionID).Scan(&id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errSessionUnavailable
 		}
