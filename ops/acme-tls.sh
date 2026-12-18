@@ -22,6 +22,12 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/amino.albertosolar.me/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     add_header X-Content-Type-Options nosniff always;
+    location = /health {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 5s;
+        proxy_set_header Host $host;
+    }
     location / { return 503; }
 }
 NGINX
