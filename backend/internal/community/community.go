@@ -206,7 +206,7 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.WriteHeader(204)
+	out(w, map[string]string{"community_id": communityID, "status": "active"})
 }
 func (s *Service) member(ctx context.Context, c, u string) bool {
 	var ok bool
