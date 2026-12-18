@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
 var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+var errCommunityUnavailable = errors.New("community unavailable")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -193,20 +195,33 @@ func (s *Service) join(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	tag, e := s.DB.Exec(ctx, "INSERT INTO memberships(community_id,account_id) SELECT id,$2::uuid FROM communities WHERE id=$1::uuid AND visibility='public' ON CONFLICT DO NOTHING", communityID, auth.Current(r).ID)
-	if e != nil {
-		http.Error(w, "unavailable", 503)
+	if e := s.joinPublic(ctx, communityID, auth.Current(r).ID); e != nil {
+		if errors.Is(e, errCommunityUnavailable) {
+			http.Error(w, "community unavailable", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
+	}
+	out(w, map[string]string{"community_id": communityID, "status": "active"})
+}
+
+func (s *Service) joinPublic(ctx context.Context, communityID, accountID string) error {
+	tag, e := s.DB.Exec(ctx, "INSERT INTO memberships(community_id,account_id) SELECT id,$2::uuid FROM communities WHERE id=$1::uuid AND visibility='public' ON CONFLICT DO NOTHING", communityID, accountID)
+	if e != nil {
+		return e
 	}
 	if tag.RowsAffected() == 0 {
 		var ok bool
-		e = s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)", communityID, auth.Current(r).ID).Scan(&ok)
-		if e != nil || !ok {
-			http.Error(w, "community unavailable", 404)
-			return
+		e = s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)", communityID, accountID).Scan(&ok)
+		if e != nil {
+			return e
+		}
+		if !ok {
+			return errCommunityUnavailable
 		}
 	}
-	out(w, map[string]string{"community_id": communityID, "status": "active"})
+	return nil
 }
 func (s *Service) member(ctx context.Context, c, u string) bool {
 	var ok bool
