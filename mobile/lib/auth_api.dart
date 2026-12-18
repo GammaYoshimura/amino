@@ -142,6 +142,12 @@ class AuthApi {
   Future<void> comment(String postId, String body) async =>
       _send('/v1/posts/$postId/comments', method: 'POST', body: {'body': body});
 
+  Future<Map<String, dynamic>> dailyStatus() async =>
+      (await _send('/v1/checkin')) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> claimDailyVisit() async =>
+      (await _send('/v1/checkin', method: 'POST')) as Map<String, dynamic>;
+
   Future<List<dynamic>> chats(String communityId) async =>
       (await _send('/v1/chats?community_id=${Uri.encodeQueryComponent(communityId)}')) as List<dynamic>;
 

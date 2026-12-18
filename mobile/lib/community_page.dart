@@ -25,12 +25,36 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<dynamic> communities = [];
+  Map<String, dynamic>? daily;
   bool loading = true;
+  bool dailyLoading = true;
+  bool claiming = false;
   String? error;
+  String? dailyError;
   @override
   void initState() {
     super.initState();
     refresh();
+    refreshDaily();
+  }
+
+  Future<void> refreshDaily() async {
+    try {
+      final result = await widget.api.dailyStatus();
+      if (mounted) setState(() { daily = result; dailyLoading = false; dailyError = null; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { dailyLoading = false; dailyError = e.message; });
+    }
+  }
+
+  Future<void> claimDaily() async {
+    setState(() { claiming = true; dailyError = null; });
+    try {
+      final result = await widget.api.claimDailyVisit();
+      if (mounted) setState(() { daily = result; claiming = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { dailyError = e.message; claiming = false; });
+    }
   }
 
   Future<void> refresh() async {
@@ -136,6 +160,29 @@ class _HomePageState extends State<HomePage> {
           Text(
             'Hola, ' + (widget.identity['Email'] as String? ?? ''),
             style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: Spacing.medium),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.medium),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Actividad diaria', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: Spacing.small),
+                if (dailyLoading) const LinearProgressIndicator(),
+                if (dailyError != null) Text(dailyError!),
+                if (daily != null) ...[
+                  Text('Racha actual: ${value(daily!, 'streak') ?? 0} días'),
+                  if ((value(daily!, 'achievements') as List<dynamic>? ?? []).contains('seven_day_checkin'))
+                    const Chip(avatar: Icon(Icons.emoji_events_outlined), label: Text('Logro: 7 días seguidos')),
+                  const SizedBox(height: Spacing.small),
+                  FilledButton.icon(
+                    onPressed: claiming || value(daily!, 'checked_in') == true ? null : claimDaily,
+                    icon: Icon(value(daily!, 'checked_in') == true ? Icons.check : Icons.today),
+                    label: Text(claiming ? 'Guardando…' : value(daily!, 'checked_in') == true ? 'Visita de hoy registrada' : 'Registrar visita de hoy'),
+                  ),
+                ],
+              ]),
+            ),
           ),
           const SizedBox(height: Spacing.medium),
           if (loading) const LinearProgressIndicator(),
