@@ -34,8 +34,15 @@ class _AminoAppState extends State<AminoApp> {
           loading = false;
         });
       }
-    } on AuthException {
+    } on AuthSessionExpired {
       await api.logout();
+      if (mounted) {
+        setState(() {
+          identity = null;
+          loading = false;
+        });
+      }
+    } on AuthException {
       if (mounted) {
         setState(() {
           identity = null;

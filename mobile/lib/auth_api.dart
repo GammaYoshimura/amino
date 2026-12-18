@@ -42,6 +42,9 @@ class AuthApi {
       }
       final text = await utf8.decoder.bind(response).join();
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (path == '/auth/me' && response.statusCode == 401) {
+          throw const AuthSessionExpired();
+        }
         throw AuthException(switch (response.statusCode) {
           400 => 'Revisa el correo y la contraseña.',
           409 => 'Ya existe una cuenta con ese correo.',
@@ -152,4 +155,8 @@ class AuthException implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+class AuthSessionExpired extends AuthException {
+  const AuthSessionExpired() : super('La sesión ha caducado.');
 }
