@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 )
 
 var uuidPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+var errCommunityMembershipRequired = errors.New("community membership required")
 
 type Service struct {
 	DB  *pgxpool.Pool
@@ -110,29 +112,41 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	tx, e := s.DB.Begin(ctx)
+	id, e := s.createRoom(ctx, in.CommunityID, auth.Current(r).ID, in.Name)
 	if e != nil {
-		http.Error(w, "unavailable", 503)
-		return
-	}
-	defer tx.Rollback(ctx)
-	var id string
-	e = tx.QueryRow(ctx, "INSERT INTO chats(community_id,name,created_by) SELECT community_id,$2,$3::uuid FROM memberships WHERE community_id=$1::uuid AND account_id=$3::uuid RETURNING id", in.CommunityID, in.Name, auth.Current(r).ID).Scan(&id)
-	if e != nil {
-		http.Error(w, "unavailable", 404)
-		return
-	}
-	_, e = tx.Exec(ctx, "INSERT INTO chat_members(chat_id,account_id) VALUES($1::uuid,$2::uuid)", id, auth.Current(r).ID)
-	if e != nil {
-		http.Error(w, "unavailable", 503)
-		return
-	}
-	if tx.Commit(ctx) != nil {
-		http.Error(w, "unavailable", 503)
+		if errors.Is(e, errCommunityMembershipRequired) {
+			http.Error(w, "unavailable", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"id": id, "name": in.Name})
+}
+
+func (s *Service) createRoom(ctx context.Context, communityID, creatorID, name string) (string, error) {
+	tx, e := s.DB.Begin(ctx)
+	if e != nil {
+		return "", e
+	}
+	defer tx.Rollback(ctx)
+	var id string
+	e = tx.QueryRow(ctx, "INSERT INTO chats(community_id,name,created_by) SELECT community_id,$2,$3::uuid FROM memberships WHERE community_id=$1::uuid AND account_id=$3::uuid RETURNING id", communityID, name, creatorID).Scan(&id)
+	if e != nil {
+		if errors.Is(e, pgx.ErrNoRows) {
+			return "", errCommunityMembershipRequired
+		}
+		return "", e
+	}
+	_, e = tx.Exec(ctx, "INSERT INTO chat_members(chat_id,account_id) VALUES($1::uuid,$2::uuid)", id, creatorID)
+	if e != nil {
+		return "", e
+	}
+	if e = tx.Commit(ctx); e != nil {
+		return "", e
+	}
+	return id, nil
 }
 func (s *Service) join(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
