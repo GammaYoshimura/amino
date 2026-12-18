@@ -657,7 +657,7 @@ Cierra el flujo antes de habilitar sus dependientes. **Aceptación** — Con la 
 
 Paso 130 · Seguridad · M · R · seguridad · Depende de A007, A010, D022, G017, G018, G019, G020, G021, UI008
 
-Reduce el riesgo antes de habilitar el siguiente cambio. **Aceptación** — El contrato identifica autenticación, permisos por mensaje, revocación y límites de cola.
+Reduce el riesgo antes de habilitar el siguiente cambio. **Aceptación** — El modelo WSS identifica autenticación, permisos por mensaje, revocación, límites de conexión y cola, y riesgos residuales.
 
 **Seguridad** — Registrar amenaza, control, evidencia y riesgo residual en la matriz.
 

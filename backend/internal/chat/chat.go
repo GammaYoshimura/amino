@@ -44,9 +44,11 @@ type event struct {
 	Nonce     *string    `json:"nonce"`
 }
 type client struct {
-	conn *websocket.Conn
-	send chan event
-	hub  *Hub
+	conn        *websocket.Conn
+	send        chan event
+	hub         *Hub
+	accountID   string
+	sessionHash [32]byte
 }
 type Hub struct {
 	mu    sync.RWMutex
@@ -283,13 +285,26 @@ func (s *Service) persistMessage(ctx context.Context, room, accountID, body, non
 	return result, nil
 }
 
-func (h *Hub) add(room string, c *client) {
+func (h *Hub) add(room string, c *client) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	connections, accountConnections := 0, 0
+	for _, clients := range h.rooms {
+		for current := range clients {
+			connections++
+			if current.accountID == c.accountID {
+				accountConnections++
+			}
+		}
+	}
+	if connections >= 128 || accountConnections >= 5 {
+		return false
+	}
 	if h.rooms[room] == nil {
 		h.rooms[room] = make(map[*client]bool)
 	}
 	h.rooms[room][c] = true
+	return true
 }
 func (h *Hub) remove(room string, c *client) {
 	h.mu.Lock()
@@ -307,6 +322,8 @@ func (h *Hub) broadcast(room string, e event) {
 		select {
 		case c.send <- e:
 		default:
+			_ = c.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseTryAgainLater, "event queue full"), time.Now().Add(time.Second))
+			_ = c.conn.Close()
 		}
 	}
 }
@@ -328,13 +345,20 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &client{conn: conn, send: make(chan event, 32), hub: s.hub}
-	s.hub.add(room, c)
+	identity := auth.Current(r)
+	c := &client{conn: conn, send: make(chan event, 32), hub: s.hub, accountID: identity.ID, sessionHash: identity.SessionHash}
+	if !s.hub.add(room, c) {
+		_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseTryAgainLater, "connection limit"), time.Now().Add(time.Second))
+		_ = conn.Close()
+		return
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(25 * time.Second)
-		defer ticker.Stop()
+		pingTicker := time.NewTicker(25 * time.Second)
+		defer pingTicker.Stop()
+		sessionTicker := time.NewTicker(10 * time.Second)
+		defer sessionTicker.Stop()
 		for {
 			select {
 			case e, ok := <-c.send:
@@ -345,9 +369,15 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 				if conn.WriteJSON(e) != nil {
 					return
 				}
-			case <-ticker.C:
+			case <-pingTicker.C:
 				conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 				if conn.WriteMessage(websocket.PingMessage, nil) != nil {
+					return
+				}
+			case <-sessionTicker.C:
+				if !s.sessionActive(c) {
+					_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "session expired"), time.Now().Add(time.Second))
+					_ = conn.Close()
 					return
 				}
 			}
@@ -377,6 +407,9 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 		if time.Since(lastMessage) < 500*time.Millisecond {
 			return
 		}
+		if !s.sessionActive(c) {
+			return
+		}
 		lastMessage = time.Now()
 		ctx, cancel = context.WithTimeout(r.Context(), 4*time.Second)
 		requestHash := sha256.Sum256([]byte(in.Body))
@@ -388,4 +421,12 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 		e.Author = auth.Current(r).DisplayName
 		s.hub.broadcast(room, e)
 	}
+}
+
+func (s *Service) sessionActive(c *client) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var active bool
+	err := s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM sessions WHERE token_hash=$1 AND account_id=$2::uuid AND revoked_at IS NULL AND expires_at>now())", c.sessionHash[:], c.accountID).Scan(&active)
+	return err == nil && active
 }

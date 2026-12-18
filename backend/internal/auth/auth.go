@@ -220,7 +220,9 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, Identity{ID: id, Email: email, DisplayName: displayName})))
+		var sessionHash [32]byte
+		copy(sessionHash[:], h[:])
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, Identity{ID: id, Email: email, DisplayName: displayName, SessionHash: sessionHash})))
 	})
 }
 
@@ -229,6 +231,7 @@ type Identity struct {
 	ID          string
 	Email       string
 	DisplayName string
+	SessionHash [32]byte
 }
 
 func Current(r *http.Request) Identity { v, _ := r.Context().Value(identityKey{}).(Identity); return v }
