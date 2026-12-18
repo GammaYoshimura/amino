@@ -513,7 +513,7 @@ Completa el recorrido de publicar texto. **Aceptación** — Se abre con la comu
 
 Paso 112 · Contrato · XS · R · recientes · Depende de A007, A010, C013, G017, G018, G019, G020, G021, UI008
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye fecha, autor y un ejemplo con entradas ordenadas por fecha e ID.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato de `GET /v1/recent` incluye fecha, autor y un ejemplo con entradas ordenadas por fecha e ID.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 
