@@ -20,6 +20,7 @@ import (
 
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
 var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+var languagePattern = regexp.MustCompile("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
 var errCommunityUnavailable = errors.New("community unavailable")
 var errIdempotencyConflict = errors.New("idempotency key reused")
 var errCommentUnavailable = errors.New("comment unavailable")
@@ -36,6 +37,11 @@ type input struct {
 type aliasInput struct {
 	CommunityID string `json:"community_id"`
 	Alias       string `json:"alias"`
+}
+type bioInput struct {
+	CommunityID string `json:"community_id"`
+	Bio         string `json:"bio"`
+	Language    string `json:"language"`
 }
 type item struct {
 	ID         string
@@ -148,6 +154,21 @@ func parseAlias(w http.ResponseWriter, r *http.Request) (aliasInput, bool) {
 	if !requestKeyPattern.MatchString(value.CommunityID) || utf8.RuneCountInString(value.Alias) < 1 || utf8.RuneCountInString(value.Alias) > 32 {
 		http.Error(w, "invalid request", http.StatusBadRequest)
 		return aliasInput{}, false
+	}
+	return value, true
+}
+
+func parseBio(w http.ResponseWriter, r *http.Request) (bioInput, bool) {
+	var value bioInput
+	if !decode(w, r, &value) {
+		return value, false
+	}
+	value.CommunityID = strings.ToLower(strings.TrimSpace(value.CommunityID))
+	value.Bio = strings.TrimSpace(value.Bio)
+	value.Language = strings.TrimSpace(value.Language)
+	if !requestKeyPattern.MatchString(value.CommunityID) || utf8.RuneCountInString(value.Bio) > 500 || !languagePattern.MatchString(value.Language) {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return bioInput{}, false
 	}
 	return value, true
 }
