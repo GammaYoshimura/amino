@@ -814,6 +814,9 @@ class _ChatsPageState extends State<ChatsPage> {
                 child: ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.forum)),
                   title: Text(value(item, 'name') as String? ?? 'Sala'),
+                  subtitle: Text(
+                    '${value(item, 'participants') ?? 0} participantes',
+                  ),
                   onTap: () => Navigator.push(
                     context,
                     aminoRoute(
