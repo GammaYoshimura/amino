@@ -23,6 +23,7 @@ import (
 var uuidPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 var errCommunityMembershipRequired = errors.New("community membership required")
 var errChatIdempotencyConflict = errors.New("idempotency key reused")
+var errMessageNonceConflict = errors.New("message nonce reused")
 
 type Service struct {
 	DB  *pgxpool.Pool
@@ -263,13 +264,23 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) persistMessage(ctx context.Context, room, accountID, body, nonce string, requestHash []byte) (event, error) {
 	var result event
-	var err error
 	if nonce == "" {
-		err = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, accountID, body).Scan(&result.ID, &result.Body, &result.CreatedAt)
-	} else {
-		err = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body,client_nonce,request_hash) VALUES($1::uuid,$2::uuid,$3,$4::uuid,$5) RETURNING id,body,created_at,client_nonce", room, accountID, body, nonce, requestHash).Scan(&result.ID, &result.Body, &result.CreatedAt, &result.Nonce)
+		err := s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, accountID, body).Scan(&result.ID, &result.Body, &result.CreatedAt)
+		return result, err
 	}
-	return result, err
+	err := s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body,client_nonce,request_hash) VALUES($1::uuid,$2::uuid,$3,$4::uuid,$5) ON CONFLICT(chat_id,account_id,client_nonce) WHERE client_nonce IS NOT NULL DO NOTHING RETURNING id,body,created_at,client_nonce", room, accountID, body, nonce, requestHash).Scan(&result.ID, &result.Body, &result.CreatedAt, &result.Nonce)
+	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
+		return result, err
+	}
+	var existingHash []byte
+	err = s.DB.QueryRow(ctx, "SELECT id,body,created_at,client_nonce,request_hash FROM chat_messages WHERE chat_id=$1::uuid AND account_id=$2::uuid AND client_nonce=$3::uuid", room, accountID, nonce).Scan(&result.ID, &result.Body, &result.CreatedAt, &result.Nonce, &existingHash)
+	if err != nil {
+		return event{}, err
+	}
+	if !bytes.Equal(existingHash, requestHash) {
+		return event{}, errMessageNonceConflict
+	}
+	return result, nil
 }
 
 func (h *Hub) add(room string, c *client) {
