@@ -764,6 +764,90 @@ class _FeedPageState extends State<FeedPage> {
     }
   }
 
+  Future<void> setBio() async {
+    final bio = TextEditingController();
+    final language = TextEditingController(text: 'es');
+    var saving = false;
+    String? dialogError;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          title: const Text('Tu biografía en esta comunidad'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: bio,
+                enabled: !saving,
+                maxLength: 500,
+                minLines: 3,
+                maxLines: 5,
+                decoration: const InputDecoration(labelText: 'Biografía'),
+              ),
+              TextField(
+                controller: language,
+                enabled: !saving,
+                maxLength: 35,
+                decoration: const InputDecoration(
+                  labelText: 'Idioma (por ejemplo, es o es-MX)',
+                ),
+              ),
+              if (dialogError != null)
+                Text(
+                  dialogError!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        await widget.api.setCommunityBio(
+                          communityId,
+                          bio.text,
+                          language.text,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted)
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                      }
+                    },
+              child: Text(saving ? 'Guardando…' : 'Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    bio.dispose();
+    language.dispose();
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Biografía guardada para la comunidad.')),
+      );
+    }
+  }
+
   Future<void> showComments(Map<String, dynamic> post) async {
     await Navigator.push(
       context,
@@ -780,6 +864,11 @@ class _FeedPageState extends State<FeedPage> {
           tooltip: 'Cambiar alias en esta comunidad',
           icon: const Icon(Icons.badge_outlined),
           onPressed: setAlias,
+        ),
+        IconButton(
+          tooltip: 'Editar biografía en esta comunidad',
+          icon: const Icon(Icons.edit_note),
+          onPressed: setBio,
         ),
         IconButton(
           tooltip: 'Salas de chat',
