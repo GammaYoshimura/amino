@@ -20,6 +20,8 @@ case "$digest" in *[!0-9a-f]*|'') exit 1 ;; esac
 test "${#digest}" -eq 64
 printf '%s  %s\n' "$digest" "/tmp/amino-$sha.tar" | sha256sum --check --status
 b=$(mktemp -d)
+case "$b" in /tmp/tmp.*) ;; *) exit 1 ;; esac
+trap 'rm -rf -- "$b" "/tmp/amino-$sha.tar"' EXIT HUP INT TERM
 old=$(readlink /opt/amino/current || true)
 tar -xf "/tmp/amino-$sha.tar" -C "$b"
 cd "$b/backend"
