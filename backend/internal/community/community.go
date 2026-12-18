@@ -67,6 +67,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	s := &Service{DB: db}
 	m.Handle("POST /v1/alias", authed(http.HandlerFunc(s.alias)))
 	m.Handle("POST /v1/bio", authed(http.HandlerFunc(s.saveCommunityBio)))
+	m.Handle("GET /v1/profile", authed(http.HandlerFunc(s.profile)))
 	m.Handle("GET /v1/communities", authed(http.HandlerFunc(s.list)))
 	m.Handle("GET /v1/discover", authed(http.HandlerFunc(s.discover)))
 	m.Handle("GET /v1/recent", authed(http.HandlerFunc(s.recent)))
@@ -116,6 +117,25 @@ func (s *Service) saveCommunityBio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out(w, map[string]string{"community_id": request.CommunityID, "bio": request.Bio, "language": request.Language})
+}
+
+func (s *Service) profile(w http.ResponseWriter, r *http.Request) {
+	communityID, accountID, ok := parseProfileIDs(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	profile, err := s.readProfile(ctx, auth.Current(r).ID, communityID, accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	out(w, profile)
 }
 func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
