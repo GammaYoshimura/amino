@@ -29,16 +29,18 @@ type Service struct {
 	hub *Hub
 }
 type message struct {
-	ID        int64
-	Body      string
-	Author    string
-	CreatedAt time.Time
+	ID        int64      `json:"id"`
+	Body      string     `json:"body"`
+	Author    string     `json:"author"`
+	CreatedAt time.Time  `json:"created_at"`
+	Nonce     *string    `json:"nonce"`
 }
 type event struct {
-	ID        int64
-	Body      string
-	Author    string
-	CreatedAt time.Time
+	ID        int64      `json:"id"`
+	Body      string     `json:"body"`
+	Author    string     `json:"author"`
+	CreatedAt time.Time  `json:"created_at"`
+	Nonce     *string    `json:"nonce"`
 }
 type client struct {
 	conn *websocket.Conn
@@ -225,9 +227,9 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 		}
 		after = parsed
 	}
-	query := "SELECT m.id,m.body,a.display_name,m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50"
+	query := "SELECT m.id,m.body,a.display_name,m.created_at,m.client_nonce FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid ORDER BY m.id DESC LIMIT 50"
 	if after > 0 {
-		query = "SELECT m.id,m.body,a.display_name,m.created_at FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid AND m.id>$2 ORDER BY m.id ASC LIMIT 100"
+		query = "SELECT m.id,m.body,a.display_name,m.created_at,m.client_nonce FROM chat_messages m JOIN accounts a ON a.id=m.account_id WHERE m.chat_id=$1::uuid AND m.id>$2 ORDER BY m.id ASC LIMIT 100"
 	}
 	var rows pgx.Rows
 	var e error
@@ -244,7 +246,7 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 	out := make([]message, 0)
 	for rows.Next() {
 		var v message
-		if rows.Scan(&v.ID, &v.Body, &v.Author, &v.CreatedAt) != nil {
+		if rows.Scan(&v.ID, &v.Body, &v.Author, &v.CreatedAt, &v.Nonce) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
@@ -258,6 +260,7 @@ func (s *Service) history(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
 }
+
 func (h *Hub) add(room string, c *client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -335,7 +338,8 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 	lastMessage := time.Time{}
 	for {
 		var in struct {
-			Body string `json:"body"`
+			Body  string `json:"body"`
+			Nonce string `json:"nonce"`
 		}
 		if conn.ReadJSON(&in) != nil {
 			return
@@ -344,15 +348,25 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request) {
 		if len(in.Body) < 1 || len(in.Body) > 2000 {
 			return
 		}
+		in.Nonce = strings.ToLower(strings.TrimSpace(in.Nonce))
+		if in.Nonce != "" && !uuidPattern.MatchString(in.Nonce) {
+			return
+		}
 		if time.Since(lastMessage) < 500*time.Millisecond {
 			return
 		}
 		lastMessage = time.Now()
 		ctx, cancel = context.WithTimeout(r.Context(), 4*time.Second)
+		requestHash := sha256.Sum256([]byte(in.Body))
 		var e event
-		err = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, auth.Current(r).ID, in.Body).Scan(&e.ID, &e.Body, &e.CreatedAt)
+		var persistErr error
+		if in.Nonce == "" {
+			persistErr = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body) VALUES($1::uuid,$2::uuid,$3) RETURNING id,body,created_at", room, auth.Current(r).ID, in.Body).Scan(&e.ID, &e.Body, &e.CreatedAt)
+		} else {
+			persistErr = s.DB.QueryRow(ctx, "INSERT INTO chat_messages(chat_id,account_id,body,client_nonce,request_hash) VALUES($1::uuid,$2::uuid,$3,$4::uuid,$5) RETURNING id,body,created_at,client_nonce", room, auth.Current(r).ID, in.Body, in.Nonce, requestHash[:]).Scan(&e.ID, &e.Body, &e.CreatedAt, &e.Nonce)
+		}
 		cancel()
-		if err != nil {
+		if persistErr != nil {
 			return
 		}
 		e.Author = auth.Current(r).DisplayName
