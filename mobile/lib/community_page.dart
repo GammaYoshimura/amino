@@ -687,6 +687,83 @@ class _FeedPageState extends State<FeedPage> {
     await refresh();
   }
 
+  Future<void> setAlias() async {
+    final controller = TextEditingController();
+    var saving = false;
+    String? dialogError;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          title: const Text('Tu alias en esta comunidad'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                enabled: !saving,
+                maxLength: 32,
+                decoration: const InputDecoration(labelText: 'Alias'),
+              ),
+              if (dialogError != null)
+                Text(
+                  dialogError!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (controller.text.trim().isEmpty) {
+                        updateDialog(
+                          () => dialogError = 'Escribe un alias de 1 a 32 caracteres.',
+                        );
+                        return;
+                      }
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        await widget.api.setCommunityAlias(
+                          communityId,
+                          controller.text,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted)
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                      }
+                    },
+              child: Text(saving ? 'Guardando…' : 'Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Alias guardado para esta comunidad.')),
+      );
+    }
+  }
+
   Future<void> showComments(Map<String, dynamic> post) async {
     await Navigator.push(
       context,
@@ -699,6 +776,11 @@ class _FeedPageState extends State<FeedPage> {
     appBar: AppBar(
       title: Text(value(widget.community, 'name') as String? ?? 'Comunidad'),
       actions: [
+        IconButton(
+          tooltip: 'Cambiar alias en esta comunidad',
+          icon: const Icon(Icons.badge_outlined),
+          onPressed: setAlias,
+        ),
         IconButton(
           tooltip: 'Salas de chat',
           icon: const Icon(Icons.forum_outlined),
