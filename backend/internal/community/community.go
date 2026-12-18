@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/GammaYoshimura/amino/backend/internal/auth"
 	"github.com/jackc/pgx/v5"
@@ -30,6 +31,10 @@ type input struct {
 	Visibility string
 	Title      string
 	Body       string
+}
+type aliasInput struct {
+	CommunityID string `json:"community_id"`
+	Alias       string `json:"alias"`
 }
 type item struct {
 	ID         string
@@ -109,6 +114,20 @@ func out(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func parseAlias(w http.ResponseWriter, r *http.Request) (aliasInput, bool) {
+	var value aliasInput
+	if !decode(w, r, &value) {
+		return value, false
+	}
+	value.CommunityID = strings.ToLower(strings.TrimSpace(value.CommunityID))
+	value.Alias = strings.TrimSpace(value.Alias)
+	if !requestKeyPattern.MatchString(value.CommunityID) || utf8.RuneCountInString(value.Alias) < 1 || utf8.RuneCountInString(value.Alias) > 32 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return aliasInput{}, false
+	}
+	return value, true
 }
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
