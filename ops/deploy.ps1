@@ -1,0 +1,43 @@
+[CmdletBinding()]
+param([string]$Sha = 'HEAD')
+$ErrorActionPreference = 'Stop'
+$resolved = (git rev-parse --verify "$Sha^{commit}").Trim()
+if ($LASTEXITCODE -ne 0) { throw 'El SHA no identifica un commit.' }
+$remoteSha = (git ls-remote origin refs/heads/main).Split()[0]
+if ($resolved -ne $remoteSha) { throw 'Despliega solo el SHA actual verificado de main.' }
+$bundle = Join-Path ([System.IO.Path]::GetTempPath()) "amino-$resolved.tar"
+git archive --format=tar -o $bundle $resolved backend ops/amino.service
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el artefacto.' }
+scp $bundle "amino:/tmp/amino-$resolved.tar"
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo transferir el artefacto.' }
+$script = @'
+set -eu
+sha=$1
+case "$sha" in *[!0-9a-f]*|'') exit 1 ;; esac
+b=$(mktemp -d)
+old=$(readlink /opt/amino/current || true)
+tar -xf "/tmp/amino-$sha.tar" -C "$b"
+cd "$b/backend"
+go build -trimpath -o "$b/amino" ./cmd/amino
+sudo -n install -d -m 0755 "/opt/amino/releases/$sha"
+sudo -n install -m 0755 "$b/amino" "/opt/amino/releases/$sha/amino"
+sudo -n install -m 0644 "$b/ops/amino.service" /etc/systemd/system/amino.service
+sudo -n ln -sfn "/opt/amino/releases/$sha" /opt/amino/current
+sudo -n systemctl daemon-reload
+if ! sudo -n systemctl restart amino; then
+  if [ -n "$old" ]; then sudo -n ln -sfn "$old" /opt/amino/current; sudo -n systemctl restart amino; fi
+  exit 1
+fi
+sleep 2
+if ! curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+  if [ -n "$old" ]; then sudo -n ln -sfn "$old" /opt/amino/current; sudo -n systemctl restart amino; fi
+  exit 1
+fi
+sudo -n systemctl is-active --quiet amino
+printf '%s\n' "$sha"
+'@
+$script | ssh amino "sh -s -- $resolved"
+if ($LASTEXITCODE -ne 0) { throw 'El despliegue no superó la comprobación de salud.' }
+curl.exe --fail --silent https://amino.albertosolar.me/health | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'El servicio no responde por HTTPS.' }
+"Desplegado $resolved"
