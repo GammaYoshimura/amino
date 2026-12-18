@@ -11,10 +11,12 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/GammaYoshimura/amino/backend/internal/database"
 )
 
 // Nginx terminates TLS. Never expose the application listener directly.
-func server(addr string) (*http.Server, error) {
+func server(addr string, ping func(context.Context) error) (*http.Server, error) {
 	if addr == "" {
 		addr = "127.0.0.1:8080"
 	}
@@ -22,9 +24,19 @@ func server(addr string) (*http.Server, error) {
 	if err != nil || !ap.Addr().IsLoopback() || ap.Port() == 0 || ap.Addr().Zone() != "" {
 		return nil, errors.New("AMINO_ADDR must specify a loopback IP and a nonzero port")
 	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if ping == nil || ping(r.Context()) != nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok\n"))
+	})
 	return &http.Server{
 		Addr:              ap.String(),
-		Handler:           http.NewServeMux(),
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -53,7 +65,12 @@ func run(ctx context.Context, srv *http.Server) error {
 }
 
 func main() {
-	srv, err := server(os.Getenv("AMINO_ADDR"))
+	pool, err := database.Open(context.Background())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+	srv, err := server(os.Getenv("AMINO_ADDR"), func(ctx context.Context) error { return database.Ping(ctx, pool) })
 	if err != nil {
 		log.Fatal(err)
 	}

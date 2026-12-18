@@ -1,0 +1,24 @@
+[Unit]
+Description=Amino API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=amino
+Group=amino
+Environment=AMINO_ADDR=127.0.0.1:8080
+ExecStart=/opt/amino/current/amino
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/amino
+MemoryMax=350M
+TasksMax=128
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target
