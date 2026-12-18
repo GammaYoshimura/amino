@@ -133,9 +133,12 @@ func parseAlias(w http.ResponseWriter, r *http.Request) (aliasInput, bool) {
 
 func (s *Service) saveAlias(ctx context.Context, communityID, accountID, alias string) error {
 	var savedCommunity string
-	err := s.DB.QueryRow(ctx, "INSERT INTO community_aliases(community_id,account_id,alias) SELECT m.community_id,$2::uuid,$3 FROM memberships m WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid ON CONFLICT (community_id,account_id) DO UPDATE SET alias=EXCLUDED.alias,updated_at=now() RETURNING community_id", communityID, accountID, alias).Scan(&savedCommunity)
+	err := s.DB.QueryRow(ctx, "INSERT INTO community_aliases(community_id,account_id,alias) SELECT m.community_id,$2::uuid,$3 FROM memberships m WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid ON CONFLICT (community_id,account_id) DO UPDATE SET alias=EXCLUDED.alias,updated_at=now() WHERE community_aliases.alias IS DISTINCT FROM EXCLUDED.alias RETURNING community_id", communityID, accountID, alias).Scan(&savedCommunity)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errAliasUnavailable
+		err = s.DB.QueryRow(ctx, "SELECT community_id FROM community_aliases WHERE community_id=$1::uuid AND account_id=$2::uuid", communityID, accountID).Scan(&savedCommunity)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errAliasUnavailable
+		}
 	}
 	return err
 }
