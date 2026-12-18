@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+scanner="${GITLEAKS_BIN:-gitleaks}"
+if [ -x .git/tools/gitleaks.exe ]; then scanner=.git/tools/gitleaks.exe; fi
+exec "$scanner" git --pre-commit --staged --redact --no-banner
