@@ -1149,6 +1149,8 @@ class _CommentsPageState extends State<CommentsPage> {
   final body = TextEditingController();
   String? error;
   bool loading = true;
+  bool sending = false;
+  String? idempotencyKey;
   String get postId => value(widget.post, 'id') as String;
   @override
   void initState() {
@@ -1181,13 +1183,25 @@ class _CommentsPageState extends State<CommentsPage> {
   }
 
   Future<void> send() async {
-    if (body.text.trim().isEmpty) return;
+    if (sending || body.text.trim().isEmpty) return;
+    setState(() {
+      sending = true;
+      error = null;
+    });
     try {
-      await widget.api.comment(postId, body.text);
+      idempotencyKey ??= widget.api.newIdempotencyKey();
+      await widget.api.comment(
+        postId,
+        body.text,
+        idempotencyKey: idempotencyKey,
+      );
       body.clear();
+      idempotencyKey = null;
       await refresh();
     } on AuthException catch (e) {
       if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => sending = false);
     }
   }
 
@@ -1222,12 +1236,27 @@ class _CommentsPageState extends State<CommentsPage> {
                 Expanded(
                   child: TextField(
                     controller: body,
+                    enabled: !sending,
+                    maxLength: 2000,
+                    onChanged: (_) {
+                      idempotencyKey = null;
+                      if (error != null) setState(() => error = null);
+                    },
                     decoration: const InputDecoration(
                       hintText: 'Escribe un comentario',
+                      counterText: '',
                     ),
                   ),
                 ),
-                IconButton(onPressed: send, icon: const Icon(Icons.send)),
+                IconButton(
+                  onPressed: sending ? null : send,
+                  icon: sending
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send),
+                ),
               ],
             ),
           ),
