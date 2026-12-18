@@ -836,7 +836,7 @@ Cierra el flujo antes de habilitar sus dependientes. **Aceptación** — Con la 
 
 Paso 152 · Contrato · XS · R · comentarios · Depende de A007, A010, C023, G017, G018, G019, G020, G021, UI008
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye post, texto y un ejemplo con comentario vinculado al post.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato de `POST /v1/posts/{post_id}/comments` incluye post, texto y un ejemplo con comentario vinculado al post.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 
