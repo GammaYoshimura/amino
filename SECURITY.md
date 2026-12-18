@@ -40,3 +40,9 @@ Usar la columna **Evidencia** de seguimiento.csv para enlazar una ficha restring
 Ejemplo de prueba prevista para chat privado — dos participantes autorizados reciben el mensaje. Un tercero y una sesión revocada no reciben contenido, metadatos ni notificaciones al reconectar. Registrar el resultado real al ejecutar la prueba.
 
 Trabajar con autorización, alcance delimitado, cuentas sintéticas, límites de recursos y criterios de parada. Reservar pruebas adversas y de carga para entornos aislados. Comunicar vulnerabilidades en privado al responsable del proyecto y evitar detalles sensibles en incidencias públicas.
+
+## Matriz de verificación
+
+La [matriz](docs/seguridad/matriz.csv) cruza el [modelo de amenazas](docs/seguridad/amenazas.md) con los identificadores de [ASVS 5.0.0](https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release) y [MASVS 2.1.0](https://github.com/OWASP/masvs/releases/tag/v2.1.0) de OWASP. El nivel inicial indica desde qué nivel entra el requisito ASVS. El objetivo sigue siendo L3.
+
+En cada cambio, partir de la prueba de grupo, leer el requisito original completo y registrar el ID del roadmap y la prueba específica. Mantener el estado pendiente hasta que un revisor valide la evidencia restringida asociada al SHA. Solo usar «No aplica» ante ausencia demostrable del componente o condición, con motivo, revisor y fecha de reevaluación. Una función futura queda pendiente. Si aparece una nueva superficie de exposición, reabrir los controles afectados.
