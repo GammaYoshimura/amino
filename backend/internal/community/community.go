@@ -188,9 +188,12 @@ func (s *Service) saveAlias(ctx context.Context, communityID, accountID, alias s
 
 func (s *Service) saveBio(ctx context.Context, communityID, accountID, bio, language string) error {
 	var savedCommunity string
-	err := s.DB.QueryRow(ctx, "INSERT INTO community_profiles(community_id,account_id,bio,language) SELECT m.community_id,$2::uuid,$3,$4 FROM memberships m WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid ON CONFLICT (community_id,account_id) DO UPDATE SET bio=EXCLUDED.bio,language=EXCLUDED.language,updated_at=now() RETURNING community_id", communityID, accountID, bio, language).Scan(&savedCommunity)
+	err := s.DB.QueryRow(ctx, "INSERT INTO community_profiles(community_id,account_id,bio,language) SELECT m.community_id,$2::uuid,$3,$4 FROM memberships m WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid ON CONFLICT (community_id,account_id) DO UPDATE SET bio=EXCLUDED.bio,language=EXCLUDED.language,updated_at=now() WHERE community_profiles.bio IS DISTINCT FROM EXCLUDED.bio OR community_profiles.language IS DISTINCT FROM EXCLUDED.language RETURNING community_id", communityID, accountID, bio, language).Scan(&savedCommunity)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errBioUnavailable
+		err = s.DB.QueryRow(ctx, "SELECT community_id FROM community_profiles WHERE community_id=$1::uuid AND account_id=$2::uuid", communityID, accountID).Scan(&savedCommunity)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errBioUnavailable
+		}
 	}
 	return err
 }
