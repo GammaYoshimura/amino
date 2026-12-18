@@ -1031,7 +1031,7 @@ Cierra el flujo antes de habilitar sus dependientes. **Aceptación** — Con la 
 
 Paso 176 · Contrato · XS · R · hilo · Depende de A007, A010, C035, G017, G018, G019, G020, G021, UI008
 
-Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato incluye fecha, texto y un ejemplo con hilo cronológico sin duplicados.
+Fija el intercambio entre Go y Flutter. **Aceptación** — El contrato de `GET /v1/posts/{post_id}/comments` incluye fecha, texto y un ejemplo con hilo cronológico sin duplicados.
 
 **Seguridad** — Registrar amenaza, actores, campos autorizados y límites de consumo.
 

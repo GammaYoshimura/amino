@@ -21,3 +21,7 @@ Repetir la misma clave y el mismo contenido devuelve el mismo identificador. Reu
 ```
 
 Las versiones actuales usan `Idempotency-Key` UUID para repetir envíos de forma segura. Reutilizar la clave con otro post o contenido devuelve `409`.
+
+## Leer comentarios
+
+`GET /v1/posts/{post_id}/comments` requiere sesión y membresía activa en la comunidad de la publicación. Devuelve hasta 100 comentarios visibles ordenados por fecha e identificador ascendente, con cuerpo, autor público y fecha. No incluye cuentas que no pertenecen a la comunidad.
