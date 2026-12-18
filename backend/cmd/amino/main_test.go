@@ -12,7 +12,7 @@ func TestServer(t *testing.T) {
 	for input, want := range map[string]string{
 		"": "127.0.0.1:8080", "127.0.0.1:8765": "127.0.0.1:8765", "[::1]:8000": "[::1]:8000",
 	} {
-		srv, err := server(input, nil)
+		srv, err := server(input, nil, nil)
 		if err != nil || srv.Addr != want {
 			t.Fatalf("address %q: %v", input, err)
 		}
@@ -26,7 +26,7 @@ func TestServer(t *testing.T) {
 
 func TestRejectInvalidListeners(t *testing.T) {
 	for _, addr := range []string{":80", "0.0.0.0:80", "[::]:8080", "127.0.0.1:0", "localhost:8080", "192.0.2.1:80", "127.0.0.1:70000"} {
-		if _, err := server(addr, nil); err == nil {
+		if _, err := server(addr, nil, nil); err == nil {
 			t.Errorf("accepted %q", addr)
 		}
 	}
@@ -37,7 +37,7 @@ func TestHealth(t *testing.T) {
 		err    error
 		status int
 	}{{nil, 200}, {errors.New("secret"), 503}} {
-		srv, err := server("", func(context.Context) error { return tc.err })
+		srv, err := server("", func(context.Context) error { return tc.err }, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

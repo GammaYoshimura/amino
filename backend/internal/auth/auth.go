@@ -153,3 +153,37 @@ func (s *Service) Register(w http.ResponseWriter, r *http.Request) {
  w.WriteHeader(http.StatusCreated)
 }
 
+func (s *Service) Login(w http.ResponseWriter,r *http.Request) {
+ w.Header().Set("Cache-Control","no-store")
+ c,ok:=parse(w,r);if !ok{return}
+ if !s.permit(c.Email){http.Error(w,"try later",429);return}
+ select {case s.slots<-struct{}{}:defer func(){<-s.slots}();default:http.Error(w,"try later",429);return}
+ ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second);defer cancel()
+ var id,encoded string
+ err:=s.DB.QueryRow(ctx,"SELECT id,password_hash FROM accounts WHERE email=$1",c.Email).Scan(&id,&encoded)
+ if err!=nil || !password.Verify(c.Password,encoded){http.Error(w,"invalid credentials",401);return}
+ raw,err:=s.createSession(ctx,id);if err!=nil{http.Error(w,"unavailable",503);return}
+ setSession(w,raw);w.WriteHeader(http.StatusNoContent)
+}
+func (s *Service) Authenticate(next http.Handler) http.Handler {
+ return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  w.Header().Set("Cache-Control","no-store")
+  c,err:=r.Cookie("__Host-amino");if err!=nil{http.Error(w,"unauthorized",401);return}
+  raw,err:=base64.RawURLEncoding.Strict().DecodeString(c.Value);if err!=nil||len(raw)!=32{http.Error(w,"unauthorized",401);return}
+  h:=sha256.Sum256(raw);ctx,cancel:=context.WithTimeout(r.Context(),3*time.Second);defer cancel()
+  var id,email string
+  err=s.DB.QueryRow(ctx,"SELECT a.id,a.email FROM sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()",h[:]).Scan(&id,&email)
+  if err!=nil{http.Error(w,"unauthorized",401);return}
+  next.ServeHTTP(w,r.WithContext(context.WithValue(r.Context(),identityKey{},Identity{ID:id,Email:email})))
+ })
+}
+type identityKey struct{}
+type Identity struct {ID string;Email string}
+func Current(r *http.Request) Identity {v,_:=r.Context().Value(identityKey{}).(Identity);return v}
+func (s *Service) Logout(w http.ResponseWriter,r *http.Request){
+ w.Header().Set("Cache-Control","no-store")
+ c,err:=r.Cookie("__Host-amino")
+ if err==nil {if raw,e:=base64.RawURLEncoding.Strict().DecodeString(c.Value);e==nil&&len(raw)==32 {h:=sha256.Sum256(raw);ctx,cancel:=context.WithTimeout(r.Context(),3*time.Second);defer cancel();_,_=s.DB.Exec(ctx,"UPDATE sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL",h[:])}}
+ http.SetCookie(w,&http.Cookie{Name:"__Host-amino",Value:"",Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:-1})
+ w.WriteHeader(http.StatusNoContent)
+}
