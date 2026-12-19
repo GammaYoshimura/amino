@@ -298,6 +298,13 @@ class _HomePageState extends State<HomePage> {
       }),
       actions: [
         IconButton(
+          tooltip: 'Mis salas',
+          icon: const Icon(Icons.forum_outlined),
+          onPressed: () => Navigator.of(
+            context,
+          ).push(aminoRoute('/chats/joined', JoinedChatsPage(api: widget.api))),
+        ),
+        IconButton(
           onPressed: editProfile,
           tooltip: 'Editar perfil',
           icon: const Icon(Icons.person_outline),
@@ -305,9 +312,9 @@ class _HomePageState extends State<HomePage> {
         IconButton(
           tooltip: 'Dispositivos conectados',
           icon: const Icon(Icons.devices_outlined),
-          onPressed: () => Navigator.of(context).push(
-            aminoRoute('/sessions', SessionsPage(api: widget.api)),
-          ),
+          onPressed: () => Navigator.of(
+            context,
+          ).push(aminoRoute('/sessions', SessionsPage(api: widget.api))),
         ),
         IconButton(
           onPressed: widget.logout,
@@ -768,7 +775,8 @@ class _FeedPageState extends State<FeedPage> {
                       if (title.text.trim().isEmpty ||
                           body.text.trim().isEmpty) {
                         updateDialog(
-                          () => dialogError = 'El título y el texto son obligatorios.',
+                          () => dialogError =
+                              'El título y el texto son obligatorios.',
                         );
                         return;
                       }
@@ -925,7 +933,8 @@ class _FeedPageState extends State<FeedPage> {
                   : () async {
                       if (controller.text.trim().isEmpty) {
                         updateDialog(
-                          () => dialogError = 'Escribe un alias de 1 a 32 caracteres.',
+                          () => dialogError =
+                              'Escribe un alias de 1 a 32 caracteres.',
                         );
                         return;
                       }
@@ -1149,8 +1158,7 @@ class _FeedPageState extends State<FeedPage> {
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: TextButton(
-                                onPressed:
-                                    value(post, 'author_id') is String
+                                onPressed: value(post, 'author_id') is String
                                     ? () => showProfile(
                                         value(post, 'author_id') as String,
                                       )
@@ -1360,6 +1368,104 @@ class _ChatsPageState extends State<ChatsPage> {
                     aminoRoute(
                       '/chat/room',
                       ChatRoomPage(api: widget.api, chat: item),
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+class JoinedChatsPage extends StatefulWidget {
+  const JoinedChatsPage({super.key, required this.api});
+  final AuthApi api;
+
+  @override
+  State<JoinedChatsPage> createState() => _JoinedChatsPageState();
+}
+
+class _JoinedChatsPageState extends State<JoinedChatsPage> {
+  List<dynamic> rooms = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.joinedChats();
+      if (mounted)
+        setState(() {
+          rooms = result;
+          loading = false;
+        });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Mis salas')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(Spacing.medium),
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              emptyMessage: '',
+              onRetry: refresh,
+            ),
+          if (!loading && error == null && rooms.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(Spacing.large),
+              child: Text(
+                'Aún no te has unido a ninguna sala.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          for (final raw in rooms)
+            if (raw is Map<String, dynamic>)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.forum_outlined),
+                  ),
+                  title: Text(value(raw, 'chat_name') as String? ?? 'Sala'),
+                  subtitle: Text(
+                    '${value(raw, 'community_name') ?? 'Comunidad'} · ${value(raw, 'participants') ?? 0} participantes\n${value(raw, 'last_message') ?? 'Sin mensajes todavía'}',
+                  ),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    aminoRoute(
+                      '/chat/room',
+                      ChatRoomPage(
+                        api: widget.api,
+                        chat: {
+                          'id': value(raw, 'chat_id'),
+                          'name': value(raw, 'chat_name'),
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -1716,7 +1822,10 @@ class _CommunityProfilePageState extends State<CommunityProfilePage> {
                   ),
                 ],
                 const SizedBox(height: Spacing.large),
-                Text('Biografía', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Biografía',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: Spacing.small),
                 Text(
                   (profile?['bio'] as String?)?.isNotEmpty == true
@@ -1826,7 +1935,9 @@ class _SessionsPageState extends State<SessionsPage> {
                         icon: revoking == item['id']
                             ? const SizedBox.square(
                                 dimension: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.logout),
                       ),
