@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/GammaYoshimura/amino/backend/internal/auth"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -116,4 +117,32 @@ func (s *Service) editPost(ctx context.Context, postID, authorID string, input e
 		return 0, time.Time{}, err
 	}
 	return version, editedAt, nil
+}
+
+func (s *Service) handleEditPost(w http.ResponseWriter, r *http.Request) {
+	input, requestKey, ok := parseEditPost(w, r)
+	if !ok {
+		return
+	}
+	postID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(postID) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	version, editedAt, err := s.editPost(ctx, postID, auth.Current(r).ID, input, requestKey)
+	if errors.Is(err, errPostUnavailable) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, errPostVersion) || errors.Is(err, errPostEditKeyConflict) {
+		http.Error(w, "edit conflict", http.StatusConflict)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	out(w, map[string]any{"id": postID, "version": version, "edited_at": editedAt})
 }
