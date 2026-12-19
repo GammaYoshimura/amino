@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/GammaYoshimura/amino/backend/internal/auth"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -98,4 +100,27 @@ func (s *Service) deletePost(ctx context.Context, postID, authorID, requestKey s
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func (s *Service) handleDeletePost(w http.ResponseWriter, r *http.Request) {
+	input, requestKey, ok := parseDeletePost(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	err := s.deletePost(ctx, input.PostID, auth.Current(r).ID, requestKey)
+	if errors.Is(err, errDeletePostUnavailable) {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, errDeletePostKeyConflict) {
+		http.Error(w, "delete conflict", http.StatusConflict)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
