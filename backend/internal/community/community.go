@@ -62,6 +62,7 @@ type item struct {
 	CreatedAt  time.Time
 	Author     string
 	AuthorID   string
+	Version    int
 }
 
 func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http.Handler) {
@@ -69,6 +70,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/alias", authed(http.HandlerFunc(s.alias)))
 	m.Handle("POST /v1/bio", authed(http.HandlerFunc(s.saveCommunityBio)))
 	m.Handle("GET /v1/profile", authed(http.HandlerFunc(s.profile)))
+	m.Handle("PATCH /v1/posts/{id}", authed(http.HandlerFunc(s.handleEditPost)))
 	m.Handle("GET /v1/communities", authed(http.HandlerFunc(s.list)))
 	m.Handle("GET /v1/discover", authed(http.HandlerFunc(s.discover)))
 	m.Handle("GET /v1/recent", authed(http.HandlerFunc(s.recent)))
@@ -437,7 +439,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 503)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -446,7 +448,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	v := make([]item, 0)
 	for rows.Next() {
 		var x item
-		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID) != nil {
+		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID, &x.Version) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
