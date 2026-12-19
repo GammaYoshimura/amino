@@ -1,11 +1,17 @@
 package community
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
+
+var errDeletePostUnavailable = errors.New("post unavailable")
 
 type deletePostInput struct {
 	PostID string `json:"post_id"`
@@ -36,4 +42,24 @@ func parseDeletePost(w http.ResponseWriter, r *http.Request) (deletePostInput, s
 		return deletePostInput{}, "", false
 	}
 	return input, key, true
+}
+
+func (s *Service) deletePost(ctx context.Context, postID, authorID string) error {
+	tx, err := s.DB.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var id string
+	if err = tx.QueryRow(ctx, "SELECT id FROM posts WHERE id=$1::uuid AND author_id=$2::uuid AND deleted_at IS NULL FOR UPDATE", postID, authorID).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errDeletePostUnavailable
+		}
+		return err
+	}
+	_, err = tx.Exec(ctx, "UPDATE posts SET deleted_at=now() WHERE id=$1::uuid AND author_id=$2::uuid AND deleted_at IS NULL", postID, authorID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
