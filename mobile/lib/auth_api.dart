@@ -62,6 +62,8 @@ class AuthApi {
           409 =>
             path.startsWith('/v1/posts/') && method == 'PATCH'
                 ? 'La publicación cambió o la clave de edición ya se usó.'
+                : path == '/v1/borrar'
+                ? 'La clave de eliminación ya se usó con otra publicación.'
                 : path == '/auth/register'
                 ? 'Ya existe una cuenta con ese correo.'
                 : path.endsWith('/comments')
@@ -245,6 +247,16 @@ class AuthApi {
             headers: {'Idempotency-Key': idempotencyKey},
           ))
           as Map<String, dynamic>;
+
+  Future<void> deletePost(
+    String postId, {
+    required String idempotencyKey,
+  }) async => _send(
+    '/v1/borrar',
+    method: 'POST',
+    body: {'post_id': postId},
+    headers: {'Idempotency-Key': idempotencyKey},
+  );
 
   Future<List<dynamic>> comments(String postId) async =>
       (await _send('/v1/posts/$postId/comments')) as List<dynamic>;
