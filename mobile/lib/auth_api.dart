@@ -286,6 +286,9 @@ class AuthApi {
           ))
           as List<dynamic>;
 
+  Future<List<dynamic>> joinedChats() async =>
+      (await _send('/v1/unidas')) as List<dynamic>;
+
   Future<Map<String, dynamic>> createChat(
     String communityId,
     String name, {
