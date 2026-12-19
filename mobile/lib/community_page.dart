@@ -815,6 +815,7 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> deleteOwnPost(Map<String, dynamic> post) async {
     final postId = value(post, 'id') as String;
     var saving = false;
+    var attempted = false;
     String? dialogError;
     String? idempotencyKey;
     final deleted = await showDialog<bool>(
@@ -853,6 +854,7 @@ class _FeedPageState extends State<FeedPage> {
                         dialogError = null;
                       });
                       try {
+                        attempted = true;
                         idempotencyKey ??= widget.api.newIdempotencyKey();
                         await widget.api.deletePost(
                           postId,
@@ -880,7 +882,7 @@ class _FeedPageState extends State<FeedPage> {
         ),
       ),
     );
-    if (deleted == true) await refresh();
+    if (deleted == true || attempted) await refresh();
   }
 
   Future<void> setAlias() async {
