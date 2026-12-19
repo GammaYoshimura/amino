@@ -812,6 +812,77 @@ class _FeedPageState extends State<FeedPage> {
     if (saved == true) await refresh();
   }
 
+  Future<void> deleteOwnPost(Map<String, dynamic> post) async {
+    final postId = value(post, 'id') as String;
+    var saving = false;
+    String? dialogError;
+    String? idempotencyKey;
+    final deleted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          title: const Text('Eliminar publicación'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('La publicación dejará de aparecer en la comunidad.'),
+              if (dialogError != null) ...[
+                const SizedBox(height: Spacing.small),
+                Text(
+                  dialogError!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        idempotencyKey ??= widget.api.newIdempotencyKey();
+                        await widget.api.deletePost(
+                          postId,
+                          idempotencyKey: idempotencyKey!,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted)
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                      }
+                    },
+              child: Text(
+                saving
+                    ? 'Eliminando…'
+                    : dialogError == null
+                    ? 'Eliminar'
+                    : 'Reintentar',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (deleted == true) await refresh();
+  }
+
   Future<void> setAlias() async {
     final controller = TextEditingController();
     var saving = false;
@@ -1096,12 +1167,18 @@ class _FeedPageState extends State<FeedPage> {
                           ),
                           if (widget.currentAccountId != null &&
                               value(post, 'author_id') ==
-                                  widget.currentAccountId)
+                                  widget.currentAccountId) ...[
                             IconButton(
                               tooltip: 'Editar publicación',
                               onPressed: () => editPost(post),
                               icon: const Icon(Icons.edit_outlined),
                             ),
+                            IconButton(
+                              tooltip: 'Eliminar publicación',
+                              onPressed: () => deleteOwnPost(post),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ],
                         ],
                       ),
                     ],
