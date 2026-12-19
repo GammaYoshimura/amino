@@ -14,7 +14,7 @@ class AuthApi {
   Future<dynamic> _send(
     String path, {
     String method = 'GET',
-    Map<String, String>? body,
+    Map<String, dynamic>? body,
     Map<String, String>? headers,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
@@ -60,7 +60,9 @@ class AuthApi {
         throw AuthException(switch (response.statusCode) {
           400 => 'Revisa el correo y la contraseña.',
           409 =>
-            path == '/auth/register'
+            path.startsWith('/v1/posts/') && method == 'PATCH'
+                ? 'La publicación cambió o la clave de edición ya se usó.'
+                : path == '/auth/register'
                 ? 'Ya existe una cuenta con ese correo.'
                 : path.endsWith('/comments')
                 ? 'La clave del comentario ya se usó con otro contenido.'
@@ -226,6 +228,21 @@ class AuthApi {
             method: 'POST',
             body: {'title': title, 'body': body},
             headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
+          ))
+          as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> editPost(
+    String postId,
+    String title,
+    String body,
+    int version, {
+    required String idempotencyKey,
+  }) async =>
+      (await _send(
+            '/v1/posts/$postId',
+            method: 'PATCH',
+            body: {'title': title, 'body': body, 'version': version},
+            headers: {'Idempotency-Key': idempotencyKey},
           ))
           as Map<String, dynamic>;
 
