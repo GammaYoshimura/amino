@@ -413,7 +413,11 @@ class _HomePageState extends State<HomePage> {
                         context,
                         aminoRoute(
                           '/communities/feed',
-                          FeedPage(api: widget.api, community: item),
+                          FeedPage(
+                            api: widget.api,
+                            community: item,
+                            currentAccountId: widget.identity['ID'] as String?,
+                          ),
                         ),
                       ),
                     ),
@@ -422,7 +426,11 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         DiscoverPage(api: widget.api, embedded: true),
-        RecentPage(api: widget.api, isSelected: selectedTab == 2),
+        RecentPage(
+          api: widget.api,
+          isSelected: selectedTab == 2,
+          currentAccountId: widget.identity['ID'] as String?,
+        ),
       ],
     ),
     bottomNavigationBar: NavigationBar(
@@ -447,9 +455,15 @@ class _HomePageState extends State<HomePage> {
 }
 
 class RecentPage extends StatefulWidget {
-  const RecentPage({super.key, required this.api, required this.isSelected});
+  const RecentPage({
+    super.key,
+    required this.api,
+    required this.isSelected,
+    this.currentAccountId,
+  });
   final AuthApi api;
   final bool isSelected;
+  final String? currentAccountId;
 
   @override
   State<RecentPage> createState() => _RecentPageState();
@@ -537,6 +551,7 @@ class _RecentPageState extends State<RecentPage> {
                     '/communities/feed',
                     FeedPage(
                       api: widget.api,
+                      currentAccountId: widget.currentAccountId,
                       community: {
                         'id': value(item, 'community_id'),
                         'name': value(item, 'community_name'),
@@ -552,9 +567,15 @@ class _RecentPageState extends State<RecentPage> {
 }
 
 class FeedPage extends StatefulWidget {
-  const FeedPage({super.key, required this.api, required this.community});
+  const FeedPage({
+    super.key,
+    required this.api,
+    required this.community,
+    this.currentAccountId,
+  });
   final AuthApi api;
   final Map<String, dynamic> community;
+  final String? currentAccountId;
   @override
   State<FeedPage> createState() => _FeedPageState();
 }
@@ -685,6 +706,104 @@ class _FeedPageState extends State<FeedPage> {
     body.dispose();
     if (approved != true) return;
     await refresh();
+  }
+
+  Future<void> editPost(Map<String, dynamic> post) async {
+    final title = TextEditingController(
+      text: value(post, 'title') as String? ?? '',
+    );
+    final body = TextEditingController(
+      text: value(post, 'body') as String? ?? '',
+    );
+    final postId = value(post, 'id') as String;
+    final version = value(post, 'version') as int? ?? 1;
+    var saving = false;
+    String? dialogError;
+    String? idempotencyKey;
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          title: const Text('Editar publicación'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                enabled: !saving,
+                maxLength: 120,
+                onChanged: (_) => idempotencyKey = null,
+                decoration: const InputDecoration(labelText: 'Título'),
+              ),
+              TextField(
+                controller: body,
+                enabled: !saving,
+                minLines: 3,
+                maxLines: 6,
+                maxLength: 12000,
+                onChanged: (_) => idempotencyKey = null,
+                decoration: const InputDecoration(labelText: 'Texto'),
+              ),
+              if (dialogError != null)
+                Text(
+                  dialogError!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (title.text.trim().isEmpty ||
+                          body.text.trim().isEmpty) {
+                        updateDialog(
+                          () => dialogError = 'El título y el texto son obligatorios.',
+                        );
+                        return;
+                      }
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        idempotencyKey ??= widget.api.newIdempotencyKey();
+                        await widget.api.editPost(
+                          postId,
+                          title.text,
+                          body.text,
+                          version,
+                          idempotencyKey: idempotencyKey!,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted)
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                      }
+                    },
+              child: Text(saving ? 'Guardando…' : 'Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    title.dispose();
+    body.dispose();
+    if (saved == true) await refresh();
   }
 
   Future<void> setAlias() async {
@@ -969,6 +1088,14 @@ class _FeedPageState extends State<FeedPage> {
                             icon: const Icon(Icons.chat_bubble_outline),
                             label: const Text('Comentarios'),
                           ),
+                          if (widget.currentAccountId != null &&
+                              value(post, 'author_id') ==
+                                  widget.currentAccountId)
+                            IconButton(
+                              tooltip: 'Editar publicación',
+                              onPressed: () => editPost(post),
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
                         ],
                       ),
                     ],
