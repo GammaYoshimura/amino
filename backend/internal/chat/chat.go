@@ -107,7 +107,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 func (s *Service) joined(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.community_id,co.name,COUNT(cm.account_id)::int,last.body,COALESCE(last.created_at,c.created_at) FROM chat_members mine JOIN chats c ON c.id=mine.chat_id JOIN communities co ON co.id=c.community_id LEFT JOIN chat_members cm ON cm.chat_id=c.id LEFT JOIN LATERAL (SELECT body,created_at FROM chat_messages WHERE chat_id=c.id ORDER BY id DESC LIMIT 1) last ON true WHERE mine.account_id=$1::uuid GROUP BY c.id,co.id,last.body,last.created_at ORDER BY COALESCE(last.created_at,c.created_at) DESC,c.id DESC LIMIT 100", auth.Current(r).ID)
+	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.community_id,co.name,COUNT(cm.account_id)::int,last.body,COALESCE(last.created_at,c.created_at) FROM chat_members mine JOIN chats c ON c.id=mine.chat_id JOIN communities co ON co.id=c.community_id JOIN memberships community_member ON community_member.community_id=c.community_id AND community_member.account_id=mine.account_id LEFT JOIN chat_members cm ON cm.chat_id=c.id LEFT JOIN LATERAL (SELECT body,created_at FROM chat_messages WHERE chat_id=c.id ORDER BY id DESC LIMIT 1) last ON true WHERE mine.account_id=$1::uuid GROUP BY c.id,co.id,last.body,last.created_at ORDER BY COALESCE(last.created_at,c.created_at) DESC,c.id DESC LIMIT 100", auth.Current(r).ID)
 	if err != nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
