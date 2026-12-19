@@ -61,6 +61,7 @@ func New(db *pgxpool.Pool) *Service {
 func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http.Handler) {
 	s := New(db)
 	m.Handle("GET /v1/chats", authed(http.HandlerFunc(s.list)))
+	m.Handle("GET /v1/unidas", authed(http.HandlerFunc(s.joined)))
 	m.Handle("POST /v1/chats", authed(http.HandlerFunc(s.create)))
 	m.Handle("POST /v1/chats/{id}/join", authed(http.HandlerFunc(s.join)))
 	m.Handle("GET /v1/chats/{id}/messages", authed(http.HandlerFunc(s.history)))
