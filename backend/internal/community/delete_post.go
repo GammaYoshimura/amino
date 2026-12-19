@@ -1,7 +1,9 @@
 package community
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,6 +14,7 @@ import (
 )
 
 var errDeletePostUnavailable = errors.New("post unavailable")
+var errDeletePostKeyConflict = errors.New("post deletion key reused")
 
 type deletePostInput struct {
 	PostID string `json:"post_id"`
@@ -44,20 +47,53 @@ func parseDeletePost(w http.ResponseWriter, r *http.Request) (deletePostInput, s
 	return input, key, true
 }
 
-func (s *Service) deletePost(ctx context.Context, postID, authorID string) error {
+func (s *Service) deletePost(ctx context.Context, postID, authorID, requestKey string) error {
 	tx, err := s.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	requestHash := sha256.Sum256([]byte("delete-post\x00" + postID))
+	var existingPost string
+	var existingHash []byte
+	err = tx.QueryRow(ctx, "SELECT post_id,request_hash FROM post_delete_requests WHERE author_id=$1::uuid AND request_key=$2::uuid", authorID, requestKey).Scan(&existingPost, &existingHash)
+	if err == nil {
+		if existingPost != postID || !bytes.Equal(existingHash, requestHash[:]) {
+			return errDeletePostKeyConflict
+		}
+		if err = tx.Commit(ctx); err != nil {
+			return err
+		}
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 	var id string
-	if err = tx.QueryRow(ctx, "SELECT id FROM posts WHERE id=$1::uuid AND author_id=$2::uuid AND deleted_at IS NULL FOR UPDATE", postID, authorID).Scan(&id); err != nil {
+	if err = tx.QueryRow(ctx, "SELECT id FROM posts WHERE id=$1::uuid AND author_id=$2::uuid FOR UPDATE", postID, authorID).Scan(&id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errDeletePostUnavailable
 		}
 		return err
 	}
-	_, err = tx.Exec(ctx, "UPDATE posts SET deleted_at=now() WHERE id=$1::uuid AND author_id=$2::uuid AND deleted_at IS NULL", postID, authorID)
+	err = tx.QueryRow(ctx, "SELECT post_id,request_hash FROM post_delete_requests WHERE author_id=$1::uuid AND request_key=$2::uuid", authorID, requestKey).Scan(&existingPost, &existingHash)
+	if err == nil {
+		if existingPost != postID || !bytes.Equal(existingHash, requestHash[:]) {
+			return errDeletePostKeyConflict
+		}
+		if err = tx.Commit(ctx); err != nil {
+			return err
+		}
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	_, err = tx.Exec(ctx, "UPDATE posts SET deleted_at=COALESCE(deleted_at,now()) WHERE id=$1::uuid AND author_id=$2::uuid", postID, authorID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO post_delete_requests(author_id,request_key,post_id,request_hash) VALUES($1::uuid,$2::uuid,$3::uuid,$4)", authorID, requestKey, postID, requestHash[:])
 	if err != nil {
 		return err
 	}
