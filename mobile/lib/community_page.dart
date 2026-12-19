@@ -1428,12 +1428,14 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
         children: [
           if (loading) const LinearProgressIndicator(),
           if (error != null)
-            AsyncStateBanner(
-              loading: false,
-              error: error,
-              empty: false,
-              emptyMessage: '',
-              onRetry: refresh,
+            MaterialBanner(
+              content: Text(error!),
+              actions: [
+                TextButton(
+                  onPressed: loading ? null : refresh,
+                  child: const Text('Reintentar'),
+                ),
+              ],
             ),
           if (!loading && error == null && rooms.isEmpty)
             const Padding(
