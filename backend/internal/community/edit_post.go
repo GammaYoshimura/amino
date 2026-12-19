@@ -1,11 +1,14 @@
 package community
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,6 +18,7 @@ import (
 
 var errPostUnavailable = errors.New("post unavailable")
 var errPostVersion = errors.New("post version conflict")
+var errPostEditKeyConflict = errors.New("post edit key reused")
 
 type editPostInput struct {
 	Title   string `json:"title"`
@@ -50,12 +54,29 @@ func parseEditPost(w http.ResponseWriter, r *http.Request) (editPostInput, strin
 	return input, key, true
 }
 
-func (s *Service) editPost(ctx context.Context, postID, authorID string, input editPostInput) (int, time.Time, error) {
+func (s *Service) editPost(ctx context.Context, postID, authorID string, input editPostInput, requestKey string) (int, time.Time, error) {
 	tx, err := s.DB.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return 0, time.Time{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	requestHash := sha256.Sum256([]byte(postID + "\x00" + input.Title + "\x00" + input.Body + "\x00" + strconv.Itoa(input.Version)))
+	var existingHash []byte
+	var previousVersion int
+	var previousEditedAt time.Time
+	err = tx.QueryRow(ctx, "SELECT request_hash,resulting_version,resulting_edited_at FROM post_edit_requests WHERE post_id=$1::uuid AND author_id=$2::uuid AND request_key=$3::uuid", postID, authorID, requestKey).Scan(&existingHash, &previousVersion, &previousEditedAt)
+	if err == nil {
+		if !bytes.Equal(existingHash, requestHash[:]) {
+			return 0, time.Time{}, errPostEditKeyConflict
+		}
+		if err = tx.Commit(ctx); err != nil {
+			return 0, time.Time{}, err
+		}
+		return previousVersion, previousEditedAt, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return 0, time.Time{}, err
+	}
 	var communityID string
 	var currentVersion int
 	err = tx.QueryRow(ctx, "SELECT p.community_id,p.version FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.author_id=$2::uuid AND p.deleted_at IS NULL FOR UPDATE OF p", postID, authorID).Scan(&communityID, &currentVersion)
@@ -66,11 +87,28 @@ func (s *Service) editPost(ctx context.Context, postID, authorID string, input e
 		return 0, time.Time{}, err
 	}
 	if currentVersion != input.Version {
+		err = tx.QueryRow(ctx, "SELECT request_hash,resulting_version,resulting_edited_at FROM post_edit_requests WHERE post_id=$1::uuid AND author_id=$2::uuid AND request_key=$3::uuid", postID, authorID, requestKey).Scan(&existingHash, &previousVersion, &previousEditedAt)
+		if err == nil {
+			if !bytes.Equal(existingHash, requestHash[:]) {
+				return 0, time.Time{}, errPostEditKeyConflict
+			}
+			if err = tx.Commit(ctx); err != nil {
+				return 0, time.Time{}, err
+			}
+			return previousVersion, previousEditedAt, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return 0, time.Time{}, err
+		}
 		return 0, time.Time{}, errPostVersion
 	}
 	var version int
 	var editedAt time.Time
 	err = tx.QueryRow(ctx, "UPDATE posts SET title=$3,body=$4,version=version+1,edited_at=now() WHERE id=$1::uuid AND author_id=$2::uuid AND version=$5 RETURNING version,edited_at", postID, authorID, input.Title, input.Body, input.Version).Scan(&version, &editedAt)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	_, err = tx.Exec(ctx, "INSERT INTO post_edit_requests(post_id,author_id,request_key,request_hash,resulting_version,resulting_edited_at) VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6)", postID, authorID, requestKey, requestHash[:], version, editedAt)
 	if err != nil {
 		return 0, time.Time{}, err
 	}

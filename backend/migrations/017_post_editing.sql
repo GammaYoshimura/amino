@@ -10,6 +10,7 @@ CREATE TABLE post_edit_requests (
     request_key uuid NOT NULL,
     request_hash bytea NOT NULL CHECK (octet_length(request_hash) = 32),
     resulting_version integer NOT NULL CHECK (resulting_version > 1),
+    resulting_edited_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (post_id, author_id, request_key),
     FOREIGN KEY (post_id, author_id)
