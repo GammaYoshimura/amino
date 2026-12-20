@@ -135,6 +135,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/salir", authed(http.HandlerFunc(s.leave)))
 	m.Handle("PATCH /v1/communities/{id}/settings", authed(http.HandlerFunc(s.updateSettings)))
 	m.Handle("POST /v1/communities/{id}/leaders", authed(http.HandlerFunc(s.addLeader)))
+	m.Handle("DELETE /v1/communities/{id}/members/{account_id}", authed(http.HandlerFunc(s.removeMember)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -178,6 +179,28 @@ func (s *Service) addLeader(w http.ResponseWriter, r *http.Request) {
 	if !requestKeyPattern.MatchString(input.AccountID) { http.Error(w,"invalid request",http.StatusBadRequest); return }
 	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
 	if err := s.addCommunityLeader(ctx,communityID,auth.Current(r).ID,input.AccountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) removeCommunityMember(ctx context.Context, communityID, ownerID, accountID string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil { return err }
+	defer tx.Rollback(ctx)
+	var currentOwner string
+	if err = tx.QueryRow(ctx, "SELECT owner_id FROM communities WHERE id=$1::uuid FOR UPDATE", communityID).Scan(&currentOwner); err != nil { return err }
+	if currentOwner != ownerID || accountID == ownerID { return pgx.ErrNoRows }
+	tag, err := tx.Exec(ctx, "DELETE FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='member'", communityID, accountID)
+	if err != nil { return err }
+	if tag.RowsAffected() == 0 { return pgx.ErrNoRows }
+	return tx.Commit(ctx)
+}
+
+func (s *Service) removeMember(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	accountID := strings.ToLower(strings.TrimSpace(r.PathValue("account_id")))
+	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(accountID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	if err := s.removeCommunityMember(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
