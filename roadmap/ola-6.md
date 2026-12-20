@@ -16,5 +16,8 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2241 | B143 | Permitir al propietario retirar miembros | Implementado |
 | 2242 | B144 | Añadir cliente para retirar miembros | Implementado |
 | 2243 | B145 | Gestionar líderes y miembros desde el directorio | Implementado |
+| 2244 | B146 | Transferir propiedad de comunidad a otro líder | Implementado |
+| 2245 | B147 | Añadir cliente de transferencia de propiedad | Implementado |
+| 2246 | B148 | Transferir propiedad desde el directorio | Implementado |
 
 Siguientes prioridades: portada/imagen de comunidad, filtros adicionales de directorio, historial de moderación y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.

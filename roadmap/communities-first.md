@@ -16,4 +16,4 @@ Al terminar un micromilestone, escoger el siguiente pendiente que desbloquee uno
 
 ## Estado de partida
 
-La APK 36 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. La personalización incluye descripción, reglas y color; el directorio abre perfiles, busca por nombre público o alias y deja al propietario nombrar líderes o retirar miembros normales con confirmación. Las siguientes prioridades de producto son portada/imagen, filtros adicionales e historial de moderación.
+La APK 37 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. La personalización incluye descripción, reglas y color; el directorio abre perfiles, busca por nombre público o alias y deja al propietario nombrar líderes, retirar miembros normales y transferir la propiedad a otro líder con confirmación. Las siguientes prioridades de producto son portada/imagen, filtros adicionales e historial de moderación.
