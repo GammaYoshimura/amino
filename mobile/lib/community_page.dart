@@ -594,6 +594,7 @@ class _FeedPageState extends State<FeedPage> {
   String? pendingCategoryPost;
   String? pendingCategory;
   String? pendingLikePost;
+  bool pendingLikeWasLiked = false;
   String get communityId => value(widget.community, 'id') as String;
   @override
   void initState() {
@@ -626,7 +627,11 @@ class _FeedPageState extends State<FeedPage> {
     final likePostId = pendingLikePost;
     if (likePostId != null) {
       try {
-        await widget.api.likePost(likePostId);
+        if (pendingLikeWasLiked) {
+          await widget.api.unlikePost(likePostId);
+        } else {
+          await widget.api.likePost(likePostId);
+        }
         pendingLikePost = null;
         await refresh();
       } on AuthException catch (e) {
@@ -892,6 +897,7 @@ class _FeedPageState extends State<FeedPage> {
     final id = value(post, 'id')?.toString();
     if (id == null) return;
     pendingLikePost = id;
+    pendingLikeWasLiked = value(post, 'liked_by_me') == true;
     try {
       if (value(post, 'liked_by_me') == true) {
         await widget.api.unlikePost(id);
