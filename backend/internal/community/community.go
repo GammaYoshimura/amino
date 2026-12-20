@@ -49,6 +49,7 @@ type replyInput struct {
 	ParentCommentID string `json:"parent_comment_id"`
 	Body string `json:"body"`
 }
+type removeCommentInput struct { CommentID string `json:"comment_id"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -101,6 +102,14 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("GET /v1/posts/{id}/comments", authed(http.HandlerFunc(s.comments)))
 	m.Handle("POST /v1/posts/{id}/comments", authed(http.HandlerFunc(s.comment)))
 	m.Handle("POST /v1/responder", authed(http.HandlerFunc(s.reply)))
+}
+
+func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentInput, bool) {
+	var input removeCommentInput
+	if !decode(w, r, &input) { return input, false }
+	input.CommentID = strings.ToLower(strings.TrimSpace(input.CommentID))
+	if !requestKeyPattern.MatchString(input.CommentID) { http.Error(w, "invalid request", http.StatusBadRequest); return removeCommentInput{}, false }
+	return input, true
 }
 
 func (s *Service) alias(w http.ResponseWriter, r *http.Request) {
