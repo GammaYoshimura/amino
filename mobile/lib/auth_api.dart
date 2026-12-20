@@ -247,6 +247,12 @@ class AuthApi {
         method: 'PUT',
       );
 
+  Future<void> revokeCommunityLeader(String communityId, String accountId) async =>
+      _send(
+        '/v1/communities/$communityId/leaders/$accountId',
+        method: 'DELETE',
+      );
+
   Future<void> updateCommunitySettings(
     String id, {
     required String description,
