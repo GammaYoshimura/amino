@@ -222,6 +222,21 @@ class AuthApi {
   Future<void> leaveCommunity(String id) async =>
       _send('/v1/salir', method: 'POST', body: {'community_id': id});
 
+  Future<void> updateCommunitySettings(
+    String id, {
+    required String description,
+    required String rules,
+    required String accentColor,
+  }) async => _send(
+    '/v1/communities/$id/settings',
+    method: 'PATCH',
+    body: {
+      'description': description,
+      'rules': rules,
+      'accent_color': accentColor,
+    },
+  );
+
   Future<List<dynamic>> feed(String id) async =>
       (await _send('/v1/communities/$id/posts')) as List<dynamic>;
 

@@ -196,7 +196,8 @@ func parseCommunitySettings(w http.ResponseWriter, r *http.Request) (communitySe
 }
 
 func (s *Service) updateCommunitySettings(ctx context.Context, communityID, accountID string, input communitySettingsInput) error {
-	_, err := s.DB.Exec(ctx, "UPDATE communities c SET description=$3,rules=$4,accent_color=$5 FROM memberships m WHERE c.id=$1::uuid AND m.community_id=c.id AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid)", communityID,accountID,input.Description,input.Rules,input.AccentColor)
+	tag, err := s.DB.Exec(ctx, "UPDATE communities c SET description=$3,rules=$4,accent_color=$5 FROM memberships m WHERE c.id=$1::uuid AND m.community_id=c.id AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid)", communityID,accountID,input.Description,input.Rules,input.AccentColor)
+	if err == nil && tag.RowsAffected() == 0 { return pgx.ErrNoRows }
 	return err
 }
 

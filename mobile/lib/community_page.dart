@@ -458,12 +458,21 @@ class _HomePageState extends State<HomePage> {
                 if (item is Map<String, dynamic>)
                   Card(
                     child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.people)),
+                      leading: CircleAvatar(
+                        backgroundColor: Color(
+                          int.tryParse(
+                                'FF${((value(item, 'accent_color') as String?) ?? '#6750A4').replaceFirst('#', '')}',
+                                radix: 16,
+                              ) ??
+                              0xFF6750A4,
+                        ),
+                        child: const Icon(Icons.people, color: Colors.white),
+                      ),
                       title: Text(
                         value(item, 'name') as String? ?? 'Comunidad',
                       ),
                       subtitle: Text(
-                        'amino/' + (value(item, 'slug') as String? ?? ''),
+                        'amino/${value(item, 'slug') as String? ?? ''}${((value(item, 'description') as String?) ?? '').isEmpty ? '' : '\n${value(item, 'description')}'}',
                       ),
                       trailing: PopupMenuButton<String>(
                         onSelected: (action) {
@@ -656,6 +665,132 @@ class _FeedPageState extends State<FeedPage> {
   String? pendingLikePost;
   bool pendingLikeWasLiked = false;
   String get communityId => value(widget.community, 'id') as String;
+
+  Color get communityColor {
+    final raw = value(widget.community, 'accent_color') as String? ?? '#6750A4';
+    final hex = raw.replaceFirst('#', '');
+    return Color(int.tryParse('FF$hex', radix: 16) ?? 0xFF6750A4);
+  }
+
+  Future<void> editCommunity() async {
+    final description = TextEditingController(
+      text: value(widget.community, 'description') as String? ?? '',
+    );
+    final rules = TextEditingController(
+      text: value(widget.community, 'rules') as String? ?? '',
+    );
+    final colors = {
+      '#6750A4': 'Violeta',
+      '#1565C0': 'Azul',
+      '#00897B': 'Verde azulado',
+      '#C62828': 'Rojo',
+      '#EF6C00': 'Naranja',
+    };
+    var color = value(widget.community, 'accent_color') as String? ?? '#6750A4';
+    var saving = false;
+    String? dialogError;
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, updateDialog) => AlertDialog(
+          title: const Text('Personalizar comunidad'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: description,
+                  enabled: !saving,
+                  maxLength: 500,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'Descripción'),
+                ),
+                TextField(
+                  controller: rules,
+                  enabled: !saving,
+                  maxLength: 2000,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: 'Reglas'),
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: colors.containsKey(color)
+                      ? color
+                      : colors.keys.first,
+                  decoration: const InputDecoration(
+                    labelText: 'Color de comunidad',
+                  ),
+                  items: [
+                    for (final entry in colors.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: saving
+                      ? null
+                      : (value) => updateDialog(() => color = value ?? color),
+                ),
+                if (dialogError != null)
+                  Text(
+                    dialogError!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      updateDialog(() {
+                        saving = true;
+                        dialogError = null;
+                      });
+                      try {
+                        await widget.api.updateCommunitySettings(
+                          communityId,
+                          description: description.text,
+                          rules: rules.text,
+                          accentColor: color,
+                        );
+                        if (dialogContext.mounted)
+                          Navigator.pop(dialogContext, true);
+                      } on AuthException catch (e) {
+                        if (dialogContext.mounted)
+                          updateDialog(() {
+                            dialogError = e.message;
+                            saving = false;
+                          });
+                      }
+                    },
+              child: Text(saving ? 'Guardando…' : 'Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    description.dispose();
+    rules.dispose();
+    if (saved == true && mounted)
+      setState(() {
+        widget.community['description'] = description.text;
+        widget.community['rules'] = rules.text;
+        widget.community['accent_color'] = color;
+      });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1250,7 +1385,15 @@ class _FeedPageState extends State<FeedPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(value(widget.community, 'name') as String? ?? 'Comunidad'),
+      backgroundColor: communityColor,
+      foregroundColor: Colors.white,
       actions: [
+        if (value(widget.community, 'role') == 'leader')
+          IconButton(
+            tooltip: 'Personalizar comunidad',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: editCommunity,
+          ),
         IconButton(
           tooltip: 'Miembros',
           icon: const Icon(Icons.people_outline),
@@ -1307,6 +1450,34 @@ class _FeedPageState extends State<FeedPage> {
             emptyMessage: 'El feed está vacío. Sé el primero en publicar.',
             onRetry: retryPendingCategory,
           ),
+          if (((value(widget.community, 'description') as String?) ?? '')
+                  .isNotEmpty ||
+              ((value(widget.community, 'rules') as String?) ?? '').isNotEmpty)
+            Card(
+              color: communityColor.withValues(alpha: 0.10),
+              child: Padding(
+                padding: const EdgeInsets.all(Spacing.medium),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (((value(widget.community, 'description') as String?) ??
+                            '')
+                        .isNotEmpty)
+                      Text(value(widget.community, 'description') as String),
+                    if (((value(widget.community, 'rules') as String?) ?? '')
+                        .isNotEmpty) ...[
+                      const SizedBox(height: Spacing.small),
+                      Text(
+                        'Reglas',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(value(widget.community, 'rules') as String),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           for (final post in posts)
             if (post is Map<String, dynamic>)
               Card(
