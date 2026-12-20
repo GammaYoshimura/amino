@@ -100,6 +100,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/communities/{id}/posts", authed(http.HandlerFunc(s.post)))
 	m.Handle("GET /v1/posts/{id}/comments", authed(http.HandlerFunc(s.comments)))
 	m.Handle("POST /v1/posts/{id}/comments", authed(http.HandlerFunc(s.comment)))
+	m.Handle("POST /v1/responder", authed(http.HandlerFunc(s.reply)))
 }
 
 func (s *Service) alias(w http.ResponseWriter, r *http.Request) {
