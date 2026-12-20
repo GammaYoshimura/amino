@@ -320,6 +320,9 @@ class AuthApi {
   Future<void> joinChat(String chatId) async =>
       _send('/v1/chats/$chatId/join', method: 'POST');
 
+  Future<void> leaveChat(String chatId) async =>
+      _send('/v1/salir-sala', method: 'POST', body: {'chat_id': chatId});
+
   Future<List<dynamic>> chatMessages(String chatId, {int? after}) async =>
       (await _send(
             '/v1/chats/$chatId/messages${after == null ? '' : '?after=$after'}',
