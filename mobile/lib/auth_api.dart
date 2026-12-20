@@ -177,6 +177,9 @@ class AuthApi {
           ))
           as List<dynamic>;
 
+  Future<List<dynamic>> communityModerationEvents(String communityId) async =>
+      (await _send('/v1/communities/$communityId/moderation')) as List<dynamic>;
+
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
 
