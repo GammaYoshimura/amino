@@ -100,6 +100,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/chats", authed(http.HandlerFunc(s.create)))
 	m.Handle("POST /v1/chats/{id}/join", authed(http.HandlerFunc(s.join)))
 	m.Handle("POST /v1/salir-sala", authed(http.HandlerFunc(s.leave)))
+	m.Handle("POST /v1/lectura", authed(http.HandlerFunc(s.markRead)))
 	m.Handle("GET /v1/chats/{id}/messages", authed(http.HandlerFunc(s.history)))
 	m.Handle("GET /ws", authed(http.HandlerFunc(s.socket)))
 }
