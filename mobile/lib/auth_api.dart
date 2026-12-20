@@ -238,6 +238,12 @@ class AuthApi {
         method: 'DELETE',
       );
 
+  Future<void> transferCommunityOwner(String communityId, String accountId) async =>
+      _send(
+        '/v1/communities/$communityId/owner/$accountId',
+        method: 'PUT',
+      );
+
   Future<void> updateCommunitySettings(
     String id, {
     required String description,
