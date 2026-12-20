@@ -2306,6 +2306,49 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     }
   }
 
+  Future<void> transferOwnership(Map<String, dynamic> item) async {
+    final name = item['alias'] as String? ??
+        item['display_name'] as String? ??
+        'este líder';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Transferir propiedad'),
+        content: Text(
+          '$name pasará a ser propietario. Tú seguirás como líder y podrás salir después.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Transferir propiedad'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.api.transferCommunityOwner(
+        widget.communityId,
+        item['account_id'] as String,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name ahora es propietario de la comunidad.')),
+      );
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo transferir la propiedad: ${e.message}')),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -2368,24 +2411,33 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
                       'Miembro',
                 ),
                 subtitle: Text(item['role'] == 'leader' ? 'Líder' : 'Miembro'),
-                trailing: item['is_owner'] == true && item['role'] != 'leader'
+                trailing: item['can_manage'] == true && item['is_owner'] != true
                     ? PopupMenuButton<String>(
                         tooltip: 'Gestionar miembro',
                         onSelected: loading
                             ? null
-                            : (action) => action == 'leader'
-                            ? appointLeader(item)
-                            : removeMember(item),
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: 'leader',
-                            child: Text('Nombrar líder'),
-                          ),
-                          PopupMenuItem(
-                            value: 'remove',
-                            child: Text('Quitar miembro'),
-                          ),
-                        ],
+                            : (action) => switch (action) {
+                                'leader' => appointLeader(item),
+                                'remove' => removeMember(item),
+                                _ => transferOwnership(item),
+                              },
+                        itemBuilder: (context) => item['role'] == 'leader'
+                            ? const [
+                                PopupMenuItem(
+                                  value: 'transfer',
+                                  child: Text('Transferir propiedad'),
+                                ),
+                              ]
+                            : const [
+                                PopupMenuItem(
+                                  value: 'leader',
+                                  child: Text('Nombrar líder'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text('Quitar miembro'),
+                                ),
+                              ],
                       )
                     : const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
