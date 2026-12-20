@@ -2183,6 +2183,8 @@ class CommunityMembersPage extends StatefulWidget {
 
 class _CommunityMembersPageState extends State<CommunityMembersPage> {
   List<dynamic> members = [];
+  final search = TextEditingController();
+  String appliedQuery = '';
   bool loading = true;
   String? error;
   @override
@@ -2197,7 +2199,10 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
       error = null;
     });
     try {
-      final result = await widget.api.communityMembers(widget.communityId);
+      final result = await widget.api.communityMembers(
+        widget.communityId,
+        query: appliedQuery,
+      );
       if (mounted)
         setState(() {
           members = result;
@@ -2212,6 +2217,17 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     }
   }
 
+  void submitSearch(String text) {
+    setState(() => appliedQuery = text.trim());
+    refresh();
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('Miembros (${members.length})')),
@@ -2219,6 +2235,26 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
       onRefresh: refresh,
       child: ListView(
         children: [
+          Padding(
+            padding: const EdgeInsets.all(Spacing.medium),
+            child: TextField(
+              controller: search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: submitSearch,
+              decoration: InputDecoration(
+                labelText: 'Buscar miembros',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  tooltip: 'Limpiar búsqueda',
+                  onPressed: () {
+                    search.clear();
+                    submitSearch('');
+                  },
+                  icon: const Icon(Icons.clear),
+                ),
+              ),
+            ),
+          ),
           if (loading) const LinearProgressIndicator(),
           if (error != null)
             AsyncStateBanner(
