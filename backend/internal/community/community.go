@@ -51,6 +51,7 @@ type replyInput struct {
 }
 type removeCommentInput struct { CommentID string `json:"comment_id"` }
 type categoryInput struct { PostID string `json:"post_id"`; Category string `json:"category"` }
+type likeInput struct { PostID string `json:"post_id"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -139,6 +140,14 @@ func parseCategory(w http.ResponseWriter, r *http.Request) (categoryInput, bool)
 	if !requestKeyPattern.MatchString(input.PostID) || !map[string]bool{"general":true,"pregunta":true,"anuncio":true,"guia":true}[input.Category] {
 		http.Error(w, "invalid request", http.StatusBadRequest); return categoryInput{}, false
 	}
+	return input, true
+}
+
+func parseLike(w http.ResponseWriter, r *http.Request) (likeInput, bool) {
+	var input likeInput
+	if !decode(w, r, &input) { return input, false }
+	input.PostID = strings.ToLower(strings.TrimSpace(input.PostID))
+	if !requestKeyPattern.MatchString(input.PostID) { http.Error(w, "invalid request", http.StatusBadRequest); return likeInput{}, false }
 	return input, true
 }
 
