@@ -2222,6 +2222,47 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     refresh();
   }
 
+  Future<void> appointLeader(Map<String, dynamic> item) async {
+    final name = item['alias'] as String? ??
+        item['display_name'] as String? ??
+        'este miembro';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nombrar líder'),
+        content: Text('$name podrá ayudar a gestionar esta comunidad.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Nombrar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.api.appointCommunityLeader(
+        widget.communityId,
+        item['account_id'] as String,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name ahora es líder de la comunidad.')),
+      );
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo nombrar líder: ${e.message}')),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -2284,7 +2325,13 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
                       'Miembro',
                 ),
                 subtitle: Text(item['role'] == 'leader' ? 'Líder' : 'Miembro'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: item['is_owner'] == true && item['role'] != 'leader'
+                    ? IconButton(
+                        tooltip: 'Nombrar líder',
+                        onPressed: loading ? null : () => appointLeader(item),
+                        icon: const Icon(Icons.admin_panel_settings_outlined),
+                      )
+                    : const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
                   context,
                   aminoRoute(
