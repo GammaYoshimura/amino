@@ -125,6 +125,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/retirar", authed(http.HandlerFunc(s.removeComment)))
 	m.Handle("POST /v1/clasificar", authed(http.HandlerFunc(s.classifyPost)))
 	m.Handle("POST /v1/likes", authed(http.HandlerFunc(s.like)))
+	m.Handle("POST /v1/unlike", authed(http.HandlerFunc(s.unlike)))
 }
 
 func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentInput, bool) {
