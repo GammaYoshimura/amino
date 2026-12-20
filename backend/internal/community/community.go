@@ -161,6 +161,7 @@ func (s *Service) addLike(ctx context.Context, postID, accountID string) (int64,
 
 func (s *Service) removeLike(ctx context.Context, postID, accountID string) error {
 	// DELETE remains safe on retry after the like row has already been removed.
+	// The join to memberships limits removal to the signed-in member's community.
 	_, err := s.DB.Exec(ctx, "DELETE FROM post_likes l USING posts p,memberships m WHERE l.post_id=p.id AND p.community_id=m.community_id AND l.account_id=m.account_id AND p.id=$1::uuid AND l.account_id=$2::uuid", postID, accountID)
 	return err
 }
@@ -173,6 +174,15 @@ func (s *Service) like(w http.ResponseWriter, r *http.Request) {
 	_, err := s.addLike(ctx, input.PostID, auth.Current(r).ID)
 	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	out(w, map[string]string{"post_id": input.PostID, "status": "liked"})
+}
+
+func (s *Service) unlike(w http.ResponseWriter, r *http.Request) {
+	input, ok := parseLike(w, r)
+	if !ok { return }
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	if err := s.removeLike(ctx, input.PostID, auth.Current(r).ID); err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) removeComment(w http.ResponseWriter, r *http.Request) {
