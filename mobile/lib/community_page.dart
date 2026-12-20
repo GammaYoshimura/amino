@@ -2113,9 +2113,14 @@ class _CommentsPageState extends State<CommentsPage> {
       children: [
         if (loading) const LinearProgressIndicator(),
         if (error != null)
-          Text(
-            error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          MaterialBanner(
+            content: Text(error!),
+            actions: [
+              TextButton(
+                onPressed: sending ? null : send,
+                child: const Text('Reintentar'),
+              ),
+            ],
           ),
         Expanded(
           child: ListView(
