@@ -64,8 +64,28 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("GET /v1/unidas", authed(http.HandlerFunc(s.joined)))
 	m.Handle("POST /v1/chats", authed(http.HandlerFunc(s.create)))
 	m.Handle("POST /v1/chats/{id}/join", authed(http.HandlerFunc(s.join)))
+	m.Handle("POST /v1/salir-sala", authed(http.HandlerFunc(s.leave)))
 	m.Handle("GET /v1/chats/{id}/messages", authed(http.HandlerFunc(s.history)))
 	m.Handle("GET /ws", authed(http.HandlerFunc(s.socket)))
+}
+
+func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	var request struct { ChatID string `json:"chat_id"` }
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&request) != nil { http.Error(w, "invalid request", http.StatusBadRequest); return }
+	request.ChatID = strings.ToLower(strings.TrimSpace(request.ChatID))
+	if !uuidPattern.MatchString(request.ChatID) { http.Error(w, "invalid request", http.StatusBadRequest); return }
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	_, err := s.DB.Exec(ctx, "DELETE FROM chat_members cm USING chats c,memberships m WHERE cm.chat_id=c.id AND cm.account_id=$2::uuid AND c.id=$1::uuid AND m.community_id=c.community_id AND m.account_id=$2::uuid", request.ChatID, auth.Current(r).ID)
+	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
+	w.WriteHeader(http.StatusNoContent)
 }
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	communityID := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("community_id")))
