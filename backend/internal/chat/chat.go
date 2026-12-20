@@ -116,6 +116,7 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) leaveRoom(ctx context.Context, chatID, accountID string) error {
+	// DELETE succeeds when the row is already absent, so a client can safely retry after a lost response.
 	_, err := s.DB.Exec(ctx, "DELETE FROM chat_members cm USING chats c,memberships m WHERE cm.chat_id=c.id AND cm.account_id=$2::uuid AND c.id=$1::uuid AND m.community_id=c.community_id AND m.account_id=$2::uuid", chatID, accountID)
 	return err
 }
