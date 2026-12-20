@@ -50,6 +50,7 @@ type replyInput struct {
 	Body string `json:"body"`
 }
 type removeCommentInput struct { CommentID string `json:"comment_id"` }
+type categoryInput struct { PostID string `json:"post_id"`; Category string `json:"category"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -110,6 +111,17 @@ func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentIn
 	if !decode(w, r, &input) { return input, false }
 	input.CommentID = strings.ToLower(strings.TrimSpace(input.CommentID))
 	if !requestKeyPattern.MatchString(input.CommentID) { http.Error(w, "invalid request", http.StatusBadRequest); return removeCommentInput{}, false }
+	return input, true
+}
+
+func parseCategory(w http.ResponseWriter, r *http.Request) (categoryInput, bool) {
+	var input categoryInput
+	if !decode(w, r, &input) { return input, false }
+	input.PostID = strings.ToLower(strings.TrimSpace(input.PostID))
+	input.Category = strings.ToLower(strings.TrimSpace(input.Category))
+	if !requestKeyPattern.MatchString(input.PostID) || !map[string]bool{"general":true,"pregunta":true,"anuncio":true,"guia":true}[input.Category] {
+		http.Error(w, "invalid request", http.StatusBadRequest); return categoryInput{}, false
+	}
 	return input, true
 }
 
