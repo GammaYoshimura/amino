@@ -261,6 +261,12 @@ class AuthApi {
     body: {'post_id': postId, 'category': category},
   );
 
+  Future<void> likePost(String postId) async => _send(
+    '/v1/likes',
+    method: 'POST',
+    body: {'post_id': postId},
+  );
+
   Future<List<dynamic>> comments(String postId) async =>
       (await _send('/v1/posts/$postId/comments')) as List<dynamic>;
 
