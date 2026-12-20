@@ -1390,6 +1390,7 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
   List<dynamic> rooms = [];
   bool loading = true;
   String? error;
+  String? pendingLeaveId;
 
   @override
   void initState() {
@@ -1443,6 +1444,7 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
     if (approved != true) return;
     try {
       await widget.api.leaveChat(id);
+      pendingLeaveId = null;
       if (mounted)
         setState(
           () => rooms.removeWhere(
@@ -1452,6 +1454,7 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
           ),
         );
     } on AuthException catch (e) {
+      pendingLeaveId = id;
       if (mounted) setState(() => error = e.message);
     }
   }
@@ -1470,7 +1473,20 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
               content: Text(error!),
               actions: [
                 TextButton(
-                  onPressed: loading ? null : refresh,
+                  onPressed: loading
+                      ? null
+                      : pendingLeaveId == null
+                      ? refresh
+                      : () async {
+                          final id = pendingLeaveId!;
+                          try {
+                            await widget.api.leaveChat(id);
+                            pendingLeaveId = null;
+                            await refresh();
+                          } on AuthException catch (e) {
+                            if (mounted) setState(() => error = e.message);
+                          }
+                        },
                   child: const Text('Reintentar'),
                 ),
               ],
