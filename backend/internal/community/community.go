@@ -563,6 +563,11 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request) {
 	if !ok { return }
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	var allowed bool
+	if err := s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$3::uuid JOIN comments parent ON parent.id=$2::uuid AND parent.post_id=p.id AND parent.parent_comment_id IS NULL WHERE p.id=$1::uuid AND p.deleted_at IS NULL)", request.PostID, request.ParentCommentID, auth.Current(r).ID).Scan(&allowed); err != nil || !allowed {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
 	requestKey := strings.ToLower(strings.TrimSpace(r.Header.Get("Idempotency-Key")))
 	if requestKey != "" && !requestKeyPattern.MatchString(requestKey) { http.Error(w, "invalid idempotency key", http.StatusBadRequest); return }
 	hash := sha256.Sum256([]byte(request.PostID + "\x00" + request.ParentCommentID + "\x00" + request.Body))
