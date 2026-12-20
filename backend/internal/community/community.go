@@ -122,6 +122,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/responder", authed(http.HandlerFunc(s.reply)))
 	m.Handle("POST /v1/retirar", authed(http.HandlerFunc(s.removeComment)))
 	m.Handle("POST /v1/clasificar", authed(http.HandlerFunc(s.classifyPost)))
+	m.Handle("POST /v1/likes", authed(http.HandlerFunc(s.like)))
 }
 
 func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentInput, bool) {
@@ -151,9 +152,19 @@ func parseLike(w http.ResponseWriter, r *http.Request) (likeInput, bool) {
 	return input, true
 }
 
-func (s *Service) addLike(ctx context.Context, postID, accountID string) error {
-	_, err := s.DB.Exec(ctx, "INSERT INTO post_likes(post_id,account_id) SELECT p.id,$2::uuid FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL ON CONFLICT(post_id,account_id) DO NOTHING", postID, accountID)
-	return err
+func (s *Service) addLike(ctx context.Context, postID, accountID string) (int64, error) {
+	tag, err := s.DB.Exec(ctx, "INSERT INTO post_likes(post_id,account_id) SELECT p.id,$2::uuid FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid WHERE p.id=$1::uuid AND p.deleted_at IS NULL ON CONFLICT(post_id,account_id) DO NOTHING", postID, accountID)
+	return tag.RowsAffected(), err
+}
+
+func (s *Service) like(w http.ResponseWriter, r *http.Request) {
+	input, ok := parseLike(w, r)
+	if !ok { return }
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	_, err := s.addLike(ctx, input.PostID, auth.Current(r).ID)
+	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
+	out(w, map[string]string{"post_id": input.PostID, "status": "liked"})
 }
 
 func (s *Service) removeComment(w http.ResponseWriter, r *http.Request) {
