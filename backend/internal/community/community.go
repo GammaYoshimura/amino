@@ -563,10 +563,34 @@ func (s *Service) reply(w http.ResponseWriter, r *http.Request) {
 	if !ok { return }
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	var id string
-	_, err := s.DB.Exec(ctx, "INSERT INTO comments(post_id,parent_comment_id,author_id,body) SELECT p.id,parent.id,$3::uuid,$4 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$3::uuid JOIN comments parent ON parent.id=$2::uuid AND parent.post_id=p.id AND parent.parent_comment_id IS NULL WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", request.PostID, request.ParentCommentID, auth.Current(r).ID, request.Body)
-	if err != nil { http.Error(w, "unavailable", http.StatusNotFound); return }
+	requestKey := strings.ToLower(strings.TrimSpace(r.Header.Get("Idempotency-Key")))
+	if requestKey != "" && !requestKeyPattern.MatchString(requestKey) { http.Error(w, "invalid idempotency key", http.StatusBadRequest); return }
+	hash := sha256.Sum256([]byte(request.PostID + "\x00" + request.ParentCommentID + "\x00" + request.Body))
+	id, err := s.createReply(ctx, request, auth.Current(r).ID, requestKey, hash[:])
+	if errors.Is(err, errCommentUnavailable) { http.Error(w, "unavailable", http.StatusNotFound); return }
+	if errors.Is(err, errIdempotencyConflict) { http.Error(w, "idempotency key reused", http.StatusConflict); return }
+	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	out(w, map[string]string{"id": id})
+}
+
+func (s *Service) createReply(ctx context.Context, request replyInput, authorID, requestKey string, requestHash []byte) (string, error) {
+	var id string
+	var err error
+	if requestKey == "" {
+		err = s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,parent_comment_id,author_id,body) SELECT p.id,parent.id,$3::uuid,$4 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$3::uuid JOIN comments parent ON parent.id=$2::uuid AND parent.post_id=p.id AND parent.parent_comment_id IS NULL WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", request.PostID, request.ParentCommentID, authorID, request.Body).Scan(&id)
+	} else {
+		err = s.DB.QueryRow(ctx, "INSERT INTO comments(post_id,parent_comment_id,author_id,body,create_request_key,create_request_hash) SELECT p.id,parent.id,$3::uuid,$4,$5::uuid,$6 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$3::uuid JOIN comments parent ON parent.id=$2::uuid AND parent.post_id=p.id AND parent.parent_comment_id IS NULL WHERE p.id=$1::uuid AND p.deleted_at IS NULL ON CONFLICT (author_id,create_request_key) WHERE create_request_key IS NOT NULL DO NOTHING RETURNING comments.id", request.PostID, request.ParentCommentID, authorID, request.Body, requestKey, requestHash).Scan(&id)
+	}
+	if errors.Is(err, pgx.ErrNoRows) && requestKey != "" {
+		var priorHash []byte
+		err = s.DB.QueryRow(ctx, "SELECT id,create_request_hash FROM comments WHERE author_id=$1::uuid AND create_request_key=$2::uuid", authorID, requestKey).Scan(&id, &priorHash)
+		if errors.Is(err, pgx.ErrNoRows) { return "", errCommentUnavailable }
+		if err != nil { return "", err }
+		if !bytes.Equal(priorHash, requestHash) { return "", errIdempotencyConflict }
+		return id, nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) { return "", errCommentUnavailable }
+	return id, err
 }
 func (s *Service) comment(w http.ResponseWriter, r *http.Request) {
 	var x input
