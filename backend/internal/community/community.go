@@ -56,6 +56,7 @@ type categoryInput struct { PostID string `json:"post_id"`; Category string `jso
 type likeInput struct { PostID string `json:"post_id"` }
 type leaveInput struct { CommunityID string `json:"community_id"` }
 type communitySettingsInput struct { Description string `json:"description"`; Rules string `json:"rules"`; AccentColor string `json:"accent_color"` }
+type communityLeaderInput struct { AccountID string `json:"account_id"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -133,6 +134,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("GET /v1/miembros", authed(http.HandlerFunc(s.members)))
 	m.Handle("POST /v1/salir", authed(http.HandlerFunc(s.leave)))
 	m.Handle("PATCH /v1/communities/{id}/settings", authed(http.HandlerFunc(s.updateSettings)))
+	m.Handle("POST /v1/communities/{id}/leaders", authed(http.HandlerFunc(s.addLeader)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -141,14 +143,42 @@ func (s *Service) members(w http.ResponseWriter, r *http.Request) {
 	if !requestKeyPattern.MatchString(communityID) || utf8.RuneCountInString(query)>80 { http.Error(w, "invalid request", http.StatusBadRequest); return }
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT a.id,a.display_name,ca.alias,m.role,m.joined_at FROM memberships m JOIN accounts a ON a.id=m.account_id LEFT JOIN community_aliases ca ON ca.community_id=m.community_id AND ca.account_id=m.account_id WHERE m.community_id=$1::uuid AND EXISTS(SELECT 1 FROM memberships viewer WHERE viewer.community_id=m.community_id AND viewer.account_id=$2::uuid) AND ($3='' OR a.display_name ILIKE '%'||$3||'%' OR COALESCE(ca.alias,'') ILIKE '%'||$3||'%') ORDER BY lower(COALESCE(ca.alias,a.display_name)),m.joined_at,m.account_id LIMIT 100", communityID, auth.Current(r).ID, query)
+	rows, err := s.DB.Query(ctx, "SELECT a.id,a.display_name,ca.alias,m.role,m.joined_at,(c.owner_id=m.account_id) FROM memberships m JOIN communities c ON c.id=m.community_id JOIN accounts a ON a.id=m.account_id LEFT JOIN community_aliases ca ON ca.community_id=m.community_id AND ca.account_id=m.account_id WHERE m.community_id=$1::uuid AND EXISTS(SELECT 1 FROM memberships viewer WHERE viewer.community_id=m.community_id AND viewer.account_id=$2::uuid) AND ($3='' OR a.display_name ILIKE '%'||$3||'%' OR COALESCE(ca.alias,'') ILIKE '%'||$3||'%') ORDER BY lower(COALESCE(ca.alias,a.display_name)),m.joined_at,m.account_id LIMIT 100", communityID, auth.Current(r).ID, query)
 	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	defer rows.Close()
-	type member struct { AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Alias *string `json:"alias"`; Role string `json:"role"`; JoinedAt time.Time `json:"joined_at"` }
+	type member struct { AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Alias *string `json:"alias"`; Role string `json:"role"`; JoinedAt time.Time `json:"joined_at"`; IsOwner bool `json:"is_owner"` }
 	result := make([]member,0)
-	for rows.Next() { var item member; if rows.Scan(&item.AccountID,&item.DisplayName,&item.Alias,&item.Role,&item.JoinedAt)!=nil { http.Error(w,"unavailable",503); return }; result=append(result,item) }
+	for rows.Next() { var item member; if rows.Scan(&item.AccountID,&item.DisplayName,&item.Alias,&item.Role,&item.JoinedAt,&item.IsOwner)!=nil { http.Error(w,"unavailable",503); return }; result=append(result,item) }
 	if rows.Err()!=nil { http.Error(w,"unavailable",503); return }
 	out(w,result)
+}
+
+func (s *Service) addCommunityLeader(ctx context.Context, communityID, ownerID, accountID string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil { return err }
+	defer tx.Rollback(ctx)
+	var currentOwner string
+	if err = tx.QueryRow(ctx, "SELECT owner_id FROM communities WHERE id=$1::uuid FOR UPDATE", communityID).Scan(&currentOwner); err != nil { return err }
+	if currentOwner != ownerID { return pgx.ErrNoRows }
+	tag, err := tx.Exec(ctx, "UPDATE memberships SET role='leader' WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='member'", communityID, accountID)
+	if err != nil { return err }
+	if tag.RowsAffected() == 0 {
+		var exists bool
+		if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='leader')", communityID,accountID).Scan(&exists); err != nil { return err }
+		if !exists { return pgx.ErrNoRows }
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Service) addLeader(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	var input communityLeaderInput
+	if !requestKeyPattern.MatchString(communityID) || !decode(w,r,&input) { if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound) }; return }
+	input.AccountID = strings.ToLower(strings.TrimSpace(input.AccountID))
+	if !requestKeyPattern.MatchString(input.AccountID) { http.Error(w,"invalid request",http.StatusBadRequest); return }
+	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	if err := s.addCommunityLeader(ctx,communityID,auth.Current(r).ID,input.AccountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentInput, bool) {
