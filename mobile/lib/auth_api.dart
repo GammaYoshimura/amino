@@ -225,6 +225,13 @@ class AuthApi {
   Future<void> leaveCommunity(String id) async =>
       _send('/v1/salir', method: 'POST', body: {'community_id': id});
 
+  Future<void> appointCommunityLeader(String communityId, String accountId) async =>
+      _send(
+        '/v1/communities/$communityId/leaders',
+        method: 'POST',
+        body: {'account_id': accountId},
+      );
+
   Future<void> updateCommunitySettings(
     String id, {
     required String description,
