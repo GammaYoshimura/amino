@@ -68,7 +68,7 @@ type item struct {
 	Author     string
 	AuthorID   string
 	Version    int
-	ParentCommentID *string
+	ParentCommentID *string `json:"parent_comment_id,omitempty"`
 }
 
 func parseReply(w http.ResponseWriter, r *http.Request) (replyInput, bool) {
@@ -540,7 +540,7 @@ func (s *Service) comments(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 404)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT c.id,c.body,c.created_at,a.display_name,c.author_id FROM comments c JOIN accounts a ON a.id=c.author_id WHERE c.post_id=$1::uuid AND c.deleted_at IS NULL ORDER BY c.created_at,c.id LIMIT 100", r.PathValue("id"))
+	rows, e := s.DB.Query(ctx, "SELECT c.id,c.body,c.created_at,a.display_name,c.author_id,c.parent_comment_id FROM comments c JOIN accounts a ON a.id=c.author_id WHERE c.post_id=$1::uuid AND c.deleted_at IS NULL ORDER BY c.created_at,c.id LIMIT 100", r.PathValue("id"))
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -549,13 +549,24 @@ func (s *Service) comments(w http.ResponseWriter, r *http.Request) {
 	v := make([]item, 0)
 	for rows.Next() {
 		var x item
-		if rows.Scan(&x.ID, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID) != nil {
+		if rows.Scan(&x.ID, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID, &x.ParentCommentID) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
 		v = append(v, x)
 	}
 	out(w, v)
+}
+
+func (s *Service) reply(w http.ResponseWriter, r *http.Request) {
+	request, ok := parseReply(w, r)
+	if !ok { return }
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	var id string
+	_, err := s.DB.Exec(ctx, "INSERT INTO comments(post_id,parent_comment_id,author_id,body) SELECT p.id,parent.id,$3::uuid,$4 FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$3::uuid JOIN comments parent ON parent.id=$2::uuid AND parent.post_id=p.id AND parent.parent_comment_id IS NULL WHERE p.id=$1::uuid AND p.deleted_at IS NULL RETURNING comments.id", request.PostID, request.ParentCommentID, auth.Current(r).ID, request.Body)
+	if err != nil { http.Error(w, "unavailable", http.StatusNotFound); return }
+	out(w, map[string]string{"id": id})
 }
 func (s *Service) comment(w http.ResponseWriter, r *http.Request) {
 	var x input
