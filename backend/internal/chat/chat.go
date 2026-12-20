@@ -36,6 +36,23 @@ type message struct {
 	CreatedAt time.Time  `json:"created_at"`
 	Nonce     *string    `json:"nonce"`
 }
+type readInput struct {
+	ChatID string `json:"chat_id"`
+	LastReadID int64 `json:"last_read_id"`
+}
+
+func parseReadInput(w http.ResponseWriter, r *http.Request) (readInput, bool) {
+	var input readInput
+	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") { http.Error(w, "invalid request", 400); return input, false }
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if d.Decode(&input) != nil || !uuidPattern.MatchString(input.ChatID) || input.LastReadID < 0 { http.Error(w, "invalid request", 400); return readInput{}, false }
+	var extra any
+	if d.Decode(&extra) != io.EOF { http.Error(w, "invalid request", 400); return readInput{}, false }
+	input.ChatID = strings.ToLower(strings.TrimSpace(input.ChatID))
+	return input, true
+}
 type event struct {
 	ID        int64      `json:"id"`
 	Body      string     `json:"body"`
