@@ -518,7 +518,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 503)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version,p.category FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -527,7 +527,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	v := make([]item, 0)
 	for rows.Next() {
 		var x item
-		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID, &x.Version) != nil {
+		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID, &x.Version, &x.Category) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}

@@ -820,6 +820,42 @@ class _FeedPageState extends State<FeedPage> {
     if (saved == true) await refresh();
   }
 
+  Future<void> classifyPost(Map<String, dynamic> post) async {
+    final id = value(post, 'id')?.toString();
+    if (id == null) return;
+    const categories = {
+      'general': 'General',
+      'pregunta': 'Pregunta',
+      'anuncio': 'Anuncio',
+      'guia': 'Guía',
+    };
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final entry in categories.entries)
+              ListTile(
+                title: Text(entry.value),
+                onTap: () => Navigator.pop(context, entry.key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    try {
+      await widget.api.classifyPost(id, choice);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> deleteOwnPost(Map<String, dynamic> post) async {
     final postId = value(post, 'id') as String;
     var saving = false;
@@ -1194,6 +1230,11 @@ class _FeedPageState extends State<FeedPage> {
                               tooltip: 'Eliminar publicación',
                               onPressed: () => deleteOwnPost(post),
                               icon: const Icon(Icons.delete_outline),
+                            ),
+                            IconButton(
+                              tooltip: 'Asignar categoría',
+                              onPressed: () => classifyPost(post),
+                              icon: const Icon(Icons.label_outline),
                             ),
                           ],
                         ],
