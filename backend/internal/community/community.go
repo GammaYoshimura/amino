@@ -26,6 +26,7 @@ var errIdempotencyConflict = errors.New("idempotency key reused")
 var errCommentUnavailable = errors.New("comment unavailable")
 var errAliasUnavailable = errors.New("alias community unavailable")
 var errBioUnavailable = errors.New("bio community unavailable")
+var errCommunityOwnerNeedsSuccessor = errors.New("community owner needs successor")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -52,6 +53,7 @@ type replyInput struct {
 type removeCommentInput struct { CommentID string `json:"comment_id"` }
 type categoryInput struct { PostID string `json:"post_id"`; Category string `json:"category"` }
 type likeInput struct { PostID string `json:"post_id"` }
+type leaveInput struct { CommunityID string `json:"community_id"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -127,6 +129,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/likes", authed(http.HandlerFunc(s.like)))
 	m.Handle("POST /v1/unlike", authed(http.HandlerFunc(s.unlike)))
 	m.Handle("GET /v1/miembros", authed(http.HandlerFunc(s.members)))
+	m.Handle("POST /v1/salir", authed(http.HandlerFunc(s.leave)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -169,6 +172,44 @@ func parseLike(w http.ResponseWriter, r *http.Request) (likeInput, bool) {
 	input.PostID = strings.ToLower(strings.TrimSpace(input.PostID))
 	if !requestKeyPattern.MatchString(input.PostID) { http.Error(w, "invalid request", http.StatusBadRequest); return likeInput{}, false }
 	return input, true
+}
+
+func parseLeave(w http.ResponseWriter, r *http.Request) (leaveInput, bool) {
+	var input leaveInput
+	if !decode(w, r, &input) { return input, false }
+	input.CommunityID = strings.ToLower(strings.TrimSpace(input.CommunityID))
+	if !requestKeyPattern.MatchString(input.CommunityID) { http.Error(w, "invalid request", http.StatusBadRequest); return leaveInput{}, false }
+	return input, true
+}
+
+func (s *Service) leaveCommunity(ctx context.Context, communityID, accountID string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil { return err }
+	defer tx.Rollback(ctx)
+	var ownerID string
+	err = tx.QueryRow(ctx, "SELECT owner_id FROM communities WHERE id=$1::uuid FOR UPDATE", communityID).Scan(&ownerID)
+	if errors.Is(err, pgx.ErrNoRows) { return tx.Commit(ctx) }
+	if err != nil { return err }
+	if ownerID == accountID {
+		var successor string
+		err = tx.QueryRow(ctx, "SELECT account_id FROM memberships WHERE community_id=$1::uuid AND role='leader' AND account_id<>$2::uuid ORDER BY joined_at,account_id LIMIT 1", communityID, accountID).Scan(&successor)
+		if errors.Is(err, pgx.ErrNoRows) { return errCommunityOwnerNeedsSuccessor }
+		if err != nil { return err }
+		if _, err = tx.Exec(ctx, "UPDATE communities SET owner_id=$2::uuid WHERE id=$1::uuid", communityID, successor); err != nil { return err }
+	}
+	if _, err = tx.Exec(ctx, "DELETE FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid", communityID, accountID); err != nil { return err }
+	return tx.Commit(ctx)
+}
+
+func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
+	input, ok := parseLeave(w, r)
+	if !ok { return }
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	if err := s.leaveCommunity(ctx, input.CommunityID, auth.Current(r).ID); errors.Is(err, errCommunityOwnerNeedsSuccessor) {
+		http.Error(w, "assign another community leader first", http.StatusConflict); return
+	} else if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) addLike(ctx context.Context, postID, accountID string) (int64, error) {
