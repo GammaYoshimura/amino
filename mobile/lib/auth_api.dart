@@ -289,6 +289,9 @@ class AuthApi {
           ))
           as Map<String, dynamic>;
 
+  Future<void> deleteComment(String commentId) async =>
+      _send('/v1/retirar', method: 'POST', body: {'comment_id': commentId});
+
   Future<Map<String, dynamic>> dailyStatus() async =>
       (await _send('/v1/checkin')) as Map<String, dynamic>;
 
