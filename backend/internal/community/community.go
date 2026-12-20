@@ -75,7 +75,7 @@ type item struct {
 }
 
 func (s *Service) setCategory(ctx context.Context, postID, accountID, category string) error {
-	_, err := s.DB.Exec(ctx, "UPDATE posts SET category=$3 WHERE id=$1::uuid AND author_id=$2::uuid AND deleted_at IS NULL", postID, accountID, category)
+	_, err := s.DB.Exec(ctx, "UPDATE posts p SET category=$3 FROM memberships m WHERE p.id=$1::uuid AND m.community_id=p.community_id AND m.account_id=$2::uuid AND (p.author_id=$2::uuid OR m.role='leader') AND p.deleted_at IS NULL", postID, accountID, category)
 	return err
 }
 
