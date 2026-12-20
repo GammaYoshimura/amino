@@ -137,6 +137,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/communities/{id}/leaders", authed(http.HandlerFunc(s.addLeader)))
 	m.Handle("DELETE /v1/communities/{id}/members/{account_id}", authed(http.HandlerFunc(s.removeMember)))
 	m.Handle("PUT /v1/communities/{id}/owner/{account_id}", authed(http.HandlerFunc(s.transferOwner)))
+	m.Handle("GET /v1/communities/{id}/moderation", authed(http.HandlerFunc(s.moderationEvents)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -168,7 +169,9 @@ func (s *Service) addCommunityLeader(ctx context.Context, communityID, ownerID, 
 		var exists bool
 		if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='leader')", communityID,accountID).Scan(&exists); err != nil { return err }
 		if !exists { return pgx.ErrNoRows }
+		return tx.Commit(ctx)
 	}
+	if _, err = tx.Exec(ctx, "INSERT INTO community_moderation_events(community_id,actor_id,target_id,action) VALUES($1::uuid,$2::uuid,$3::uuid,'leader_added')",communityID,ownerID,accountID); err != nil { return err }
 	return tx.Commit(ctx)
 }
 
@@ -193,6 +196,7 @@ func (s *Service) removeCommunityMember(ctx context.Context, communityID, ownerI
 	tag, err := tx.Exec(ctx, "DELETE FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='member'", communityID, accountID)
 	if err != nil { return err }
 	if tag.RowsAffected() == 0 { return pgx.ErrNoRows }
+	if _, err = tx.Exec(ctx, "INSERT INTO community_moderation_events(community_id,actor_id,target_id,action) VALUES($1::uuid,$2::uuid,$3::uuid,'member_removed')",communityID,ownerID,accountID); err != nil { return err }
 	return tx.Commit(ctx)
 }
 
@@ -216,6 +220,7 @@ func (s *Service) transferCommunityOwner(ctx context.Context, communityID, owner
 	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='leader')", communityID,accountID).Scan(&eligible); err != nil { return err }
 	if !eligible { return pgx.ErrNoRows }
 	if _, err = tx.Exec(ctx, "UPDATE communities SET owner_id=$2::uuid WHERE id=$1::uuid", communityID,accountID); err != nil { return err }
+	if _, err = tx.Exec(ctx, "INSERT INTO community_moderation_events(community_id,actor_id,target_id,action) VALUES($1::uuid,$2::uuid,$3::uuid,'ownership_transferred')",communityID,ownerID,accountID); err != nil { return err }
 	return tx.Commit(ctx)
 }
 
@@ -226,6 +231,23 @@ func (s *Service) transferOwner(w http.ResponseWriter, r *http.Request) {
 	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
 	if err := s.transferCommunityOwner(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	viewerID := auth.Current(r).ID
+	var allowed bool
+	if err := s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,viewerID).Scan(&allowed); err != nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
+	rows,err := s.DB.Query(ctx,"SELECT e.id,e.action,e.created_at,e.actor_id,actor.display_name,e.target_id,target.display_name FROM community_moderation_events e LEFT JOIN accounts actor ON actor.id=e.actor_id LEFT JOIN accounts target ON target.id=e.target_id WHERE e.community_id=$1::uuid ORDER BY e.created_at DESC,e.id DESC LIMIT 100",communityID)
+	if err != nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	defer rows.Close()
+	type event struct { ID string `json:"id"`; Action string `json:"action"`; CreatedAt time.Time `json:"created_at"`; ActorID *string `json:"actor_id"`; ActorName *string `json:"actor_name"`; TargetID *string `json:"target_id"`; TargetName *string `json:"target_name"` }
+	result:=make([]event,0)
+	for rows.Next() { var item event; if rows.Scan(&item.ID,&item.Action,&item.CreatedAt,&item.ActorID,&item.ActorName,&item.TargetID,&item.TargetName)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
+	if rows.Err()!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,result)
 }
 
 func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentInput, bool) {
