@@ -21,6 +21,7 @@ import (
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,39}$")
 var requestKeyPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 var languagePattern = regexp.MustCompile("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
+var accentColorPattern = regexp.MustCompile("^#[0-9A-Fa-f]{6}$")
 var errCommunityUnavailable = errors.New("community unavailable")
 var errIdempotencyConflict = errors.New("idempotency key reused")
 var errCommentUnavailable = errors.New("comment unavailable")
@@ -54,6 +55,7 @@ type removeCommentInput struct { CommentID string `json:"comment_id"` }
 type categoryInput struct { PostID string `json:"post_id"`; Category string `json:"category"` }
 type likeInput struct { PostID string `json:"post_id"` }
 type leaveInput struct { CommunityID string `json:"community_id"` }
+type communitySettingsInput struct { Description string `json:"description"`; Rules string `json:"rules"`; AccentColor string `json:"accent_color"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -130,6 +132,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/unlike", authed(http.HandlerFunc(s.unlike)))
 	m.Handle("GET /v1/miembros", authed(http.HandlerFunc(s.members)))
 	m.Handle("POST /v1/salir", authed(http.HandlerFunc(s.leave)))
+	m.Handle("PATCH /v1/communities/{id}/settings", authed(http.HandlerFunc(s.updateSettings)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +185,21 @@ func parseLeave(w http.ResponseWriter, r *http.Request) (leaveInput, bool) {
 	return input, true
 }
 
+func parseCommunitySettings(w http.ResponseWriter, r *http.Request) (communitySettingsInput, bool) {
+	var input communitySettingsInput
+	if !decode(w, r, &input) { return input, false }
+	input.Description = strings.TrimSpace(input.Description)
+	input.Rules = strings.TrimSpace(input.Rules)
+	input.AccentColor = strings.ToUpper(strings.TrimSpace(input.AccentColor))
+	if utf8.RuneCountInString(input.Description)>500 || utf8.RuneCountInString(input.Rules)>2000 || !accentColorPattern.MatchString(input.AccentColor) { http.Error(w,"invalid request",http.StatusBadRequest); return communitySettingsInput{},false }
+	return input,true
+}
+
+func (s *Service) updateCommunitySettings(ctx context.Context, communityID, accountID string, input communitySettingsInput) error {
+	_, err := s.DB.Exec(ctx, "UPDATE communities c SET description=$3,rules=$4,accent_color=$5 FROM memberships m WHERE c.id=$1::uuid AND m.community_id=c.id AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid)", communityID,accountID,input.Description,input.Rules,input.AccentColor)
+	return err
+}
+
 func (s *Service) leaveCommunity(ctx context.Context, communityID, accountID string) error {
 	tx, err := s.DB.Begin(ctx)
 	if err != nil { return err }
@@ -210,6 +228,16 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "assign another community leader first", http.StatusConflict); return
 	} else if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) updateSettings(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	input, ok := parseCommunitySettings(w,r)
+	if !ok { return }
+	ctx,cancel := context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	if err := s.updateCommunitySettings(ctx,communityID,auth.Current(r).ID,input); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	out(w,map[string]string{"community_id":communityID,"description":input.Description,"rules":input.Rules,"accent_color":input.AccentColor})
 }
 
 func (s *Service) addLike(ctx context.Context, postID, accountID string) (int64, error) {
@@ -334,7 +362,7 @@ func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id) FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY c.created_at DESC LIMIT 50", auth.Current(r).ID, q)
+	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id),c.description,c.accent_color FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY c.created_at DESC LIMIT 50", auth.Current(r).ID, q)
 	if err != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -345,11 +373,13 @@ func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 		Name    string
 		Slug    string
 		Members int64
+		Description string `json:"description"`
+		AccentColor string `json:"accent_color"`
 	}
 	values := make([]result, 0)
 	for rows.Next() {
 		var v result
-		if rows.Scan(&v.ID, &v.Name, &v.Slug, &v.Members) != nil {
+		if rows.Scan(&v.ID, &v.Name, &v.Slug, &v.Members, &v.Description, &v.AccentColor) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
@@ -453,7 +483,7 @@ func (s *Service) readProfile(ctx context.Context, viewerID, communityID, accoun
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,c.visibility,m.role,m.last_visited_at FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.account_id=$1::uuid ORDER BY m.last_visited_at DESC NULLS LAST,m.joined_at DESC LIMIT 100", auth.Current(r).ID)
+	rows, e := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,c.visibility,m.role,m.last_visited_at,c.description,c.rules,c.accent_color FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.account_id=$1::uuid ORDER BY m.last_visited_at DESC NULLS LAST,m.joined_at DESC LIMIT 100", auth.Current(r).ID)
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -466,11 +496,14 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 		Visibility    string     `json:"visibility"`
 		Role          string     `json:"role"`
 		LastVisitedAt *time.Time `json:"last_visited_at"`
+		Description string `json:"description"`
+		Rules string `json:"rules"`
+		AccentColor string `json:"accent_color"`
 	}
 	v := make([]membership, 0)
 	for rows.Next() {
 		var x membership
-		if rows.Scan(&x.ID, &x.Name, &x.Slug, &x.Visibility, &x.Role, &x.LastVisitedAt) != nil {
+		if rows.Scan(&x.ID, &x.Name, &x.Slug, &x.Visibility, &x.Role, &x.LastVisitedAt, &x.Description, &x.Rules, &x.AccentColor) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
