@@ -1265,7 +1265,9 @@ class _FeedPageState extends State<FeedPage> {
                           ),
                           IconButton(
                             tooltip: 'Me gusta',
-                            onPressed: value(post, 'liked_by_me') == true
+                            onPressed:
+                                value(post, 'liked_by_me') == true ||
+                                    pendingLikePost == value(post, 'id')
                                 ? null
                                 : () => likePost(post),
                             icon: Icon(
