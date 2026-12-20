@@ -232,6 +232,12 @@ class AuthApi {
         body: {'account_id': accountId},
       );
 
+  Future<void> removeCommunityMember(String communityId, String accountId) async =>
+      _send(
+        '/v1/communities/$communityId/members/$accountId',
+        method: 'DELETE',
+      );
+
   Future<void> updateCommunitySettings(
     String id, {
     required String description,
