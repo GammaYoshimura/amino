@@ -1394,6 +1394,21 @@ class _FeedPageState extends State<FeedPage> {
             icon: const Icon(Icons.palette_outlined),
             onPressed: editCommunity,
           ),
+        if (value(widget.community, 'role') == 'leader')
+          IconButton(
+            tooltip: 'Historial de moderación',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.push(
+              context,
+              aminoRoute(
+                '/communities/moderation',
+                CommunityModerationPage(
+                  api: widget.api,
+                  communityId: communityId,
+                ),
+              ),
+            ),
+          ),
         IconButton(
           tooltip: 'Miembros',
           icon: const Icon(Icons.people_outline),
@@ -2450,6 +2465,96 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
                       accountId: item['account_id'] as String,
                     ),
                   ),
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+class CommunityModerationPage extends StatefulWidget {
+  const CommunityModerationPage({
+    super.key,
+    required this.api,
+    required this.communityId,
+  });
+  final AuthApi api;
+  final String communityId;
+
+  @override
+  State<CommunityModerationPage> createState() =>
+      _CommunityModerationPageState();
+}
+
+class _CommunityModerationPageState extends State<CommunityModerationPage> {
+  List<dynamic> events = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.communityModerationEvents(
+        widget.communityId,
+      );
+      if (mounted) setState(() { events = result; loading = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { error = e.message; loading = false; });
+    }
+  }
+
+  String actionLabel(String action) => switch (action) {
+    'leader_added' => 'nombró líder a',
+    'member_removed' => 'retiró a',
+    'ownership_transferred' => 'transfirió la propiedad a',
+    _ => 'actualizó a',
+  };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Historial de moderación')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              emptyMessage: '',
+              onRetry: refresh,
+            ),
+          if (!loading && error == null && events.isEmpty)
+            const ListTile(
+              leading: Icon(Icons.history),
+              title: Text('Todavía no hay acciones de moderación.'),
+            ),
+          for (final event in events)
+            if (event is Map<String, dynamic>)
+              ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.admin_panel_settings_outlined),
+                ),
+                title: Text(
+                  '${event['actor_name'] as String? ?? 'Líder'} ${actionLabel(event['action'] as String? ?? '')} ${event['target_name'] as String? ?? 'miembro'}',
+                ),
+                subtitle: Text(
+                  DateTime.tryParse(event['created_at'] as String? ?? '')
+                          ?.toLocal()
+                          .toString() ??
+                      '',
                 ),
               ),
         ],
