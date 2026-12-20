@@ -255,6 +255,12 @@ class AuthApi {
     headers: {'Idempotency-Key': idempotencyKey},
   );
 
+  Future<void> classifyPost(String postId, String category) async => _send(
+    '/v1/clasificar',
+    method: 'POST',
+    body: {'post_id': postId, 'category': category},
+  );
+
   Future<List<dynamic>> comments(String postId) async =>
       (await _send('/v1/posts/$postId/comments')) as List<dynamic>;
 
