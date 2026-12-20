@@ -44,6 +44,11 @@ type bioInput struct {
 	Bio         string `json:"bio"`
 	Language    string `json:"language"`
 }
+type replyInput struct {
+	PostID string `json:"post_id"`
+	ParentCommentID string `json:"parent_comment_id"`
+	Body string `json:"body"`
+}
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -63,6 +68,20 @@ type item struct {
 	Author     string
 	AuthorID   string
 	Version    int
+	ParentCommentID *string
+}
+
+func parseReply(w http.ResponseWriter, r *http.Request) (replyInput, bool) {
+	var value replyInput
+	if !decode(w, r, &value) { return value, false }
+	value.PostID = strings.ToLower(strings.TrimSpace(value.PostID))
+	value.ParentCommentID = strings.ToLower(strings.TrimSpace(value.ParentCommentID))
+	value.Body = strings.TrimSpace(value.Body)
+	if !requestKeyPattern.MatchString(value.PostID) || !requestKeyPattern.MatchString(value.ParentCommentID) || utf8.RuneCountInString(value.Body) < 1 || utf8.RuneCountInString(value.Body) > 2000 {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return replyInput{}, false
+	}
+	return value, true
 }
 
 func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http.Handler) {
