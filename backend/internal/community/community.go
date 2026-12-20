@@ -28,6 +28,7 @@ var errCommentUnavailable = errors.New("comment unavailable")
 var errAliasUnavailable = errors.New("alias community unavailable")
 var errBioUnavailable = errors.New("bio community unavailable")
 var errCommunityOwnerNeedsSuccessor = errors.New("community owner needs successor")
+var errCommunityFeedbackRateLimit = errors.New("community feedback rate limit")
 
 type Service struct{ DB *pgxpool.Pool }
 type input struct {
@@ -57,6 +58,7 @@ type likeInput struct { PostID string `json:"post_id"` }
 type leaveInput struct { CommunityID string `json:"community_id"` }
 type communitySettingsInput struct { Description string `json:"description"`; Rules string `json:"rules"`; AccentColor string `json:"accent_color"` }
 type communityLeaderInput struct { AccountID string `json:"account_id"` }
+type communityFeedbackInput struct { Category string `json:"category"`; Body string `json:"body"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -139,6 +141,8 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("PUT /v1/communities/{id}/owner/{account_id}", authed(http.HandlerFunc(s.transferOwner)))
 	m.Handle("GET /v1/communities/{id}/moderation", authed(http.HandlerFunc(s.moderationEvents)))
 	m.Handle("DELETE /v1/communities/{id}/leaders/{account_id}", authed(http.HandlerFunc(s.removeLeader)))
+	m.Handle("POST /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.submitFeedback)))
+	m.Handle("GET /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.listFeedback)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -255,6 +259,54 @@ func (s *Service) removeLeader(w http.ResponseWriter,r *http.Request) {
 	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
 	if err := s.removeCommunityLeader(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) submitCommunityFeedback(ctx context.Context, communityID, accountID string, input communityFeedbackInput) (string,error) {
+	tx,err := s.DB.Begin(ctx)
+	if err != nil { return "",err }
+	defer tx.Rollback(ctx)
+	if _,err = tx.Exec(ctx,"SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))",accountID,"community-feedback"); err != nil { return "",err }
+	var member bool
+	if err = tx.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)",communityID,accountID).Scan(&member); err != nil { return "",err }
+	if !member { return "",pgx.ErrNoRows }
+	var recent int
+	if err = tx.QueryRow(ctx,"SELECT count(*) FROM community_feedback WHERE account_id=$1::uuid AND created_at>now()-interval '1 hour'",accountID).Scan(&recent); err != nil { return "",err }
+	if recent >= 5 { return "",errCommunityFeedbackRateLimit }
+	var id string
+	if err = tx.QueryRow(ctx,"INSERT INTO community_feedback(community_id,account_id,category,body) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id",communityID,accountID,input.Category,input.Body).Scan(&id); err != nil { return "",err }
+	return id,tx.Commit(ctx)
+}
+
+func (s *Service) submitFeedback(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	var input communityFeedbackInput
+	if !decode(w,r,&input) { return }
+	input.Category = strings.ToLower(strings.TrimSpace(input.Category))
+	input.Body = strings.TrimSpace(input.Body)
+	if !map[string]bool{"bug":true,"idea":true,"other":true}[input.Category] || utf8.RuneCountInString(input.Body)<20 || utf8.RuneCountInString(input.Body)>2000 { http.Error(w,"invalid request",http.StatusBadRequest); return }
+	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	id,err := s.submitCommunityFeedback(ctx,communityID,auth.Current(r).ID,input)
+	if errors.Is(err,errCommunityFeedbackRateLimit) { http.Error(w,"feedback rate limit",http.StatusTooManyRequests); return }
+	if err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	out(w,map[string]string{"id":id})
+}
+
+func (s *Service) listFeedback(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	viewerID:=auth.Current(r).ID
+	var allowed bool
+	if err:=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,viewerID).Scan(&allowed); err!=nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
+	rows,err:=s.DB.Query(ctx,"SELECT f.id,f.category,f.body,f.created_at,f.account_id,a.display_name FROM community_feedback f JOIN accounts a ON a.id=f.account_id WHERE f.community_id=$1::uuid ORDER BY f.created_at DESC,f.id DESC LIMIT 100",communityID)
+	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	defer rows.Close()
+	type feedback struct { ID string `json:"id"`; Category string `json:"category"`; Body string `json:"body"`; CreatedAt time.Time `json:"created_at"`; AccountID string `json:"account_id"`; DisplayName string `json:"display_name"` }
+	result:=make([]feedback,0)
+	for rows.Next() { var item feedback; if rows.Scan(&item.ID,&item.Category,&item.Body,&item.CreatedAt,&item.AccountID,&item.DisplayName)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
+	if rows.Err()!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,result)
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
