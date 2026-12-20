@@ -1070,7 +1070,14 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> showComments(Map<String, dynamic> post) async {
     await Navigator.push(
       context,
-      aminoRoute('/posts/comments', CommentsPage(api: widget.api, post: post)),
+      aminoRoute(
+        '/posts/comments',
+        CommentsPage(
+          api: widget.api,
+          post: post,
+          currentAccountId: widget.currentAccountId,
+        ),
+      ),
     );
   }
 
@@ -1789,9 +1796,15 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
 }
 
 class CommentsPage extends StatefulWidget {
-  const CommentsPage({super.key, required this.api, required this.post});
+  const CommentsPage({
+    super.key,
+    required this.api,
+    required this.post,
+    this.currentAccountId,
+  });
   final AuthApi api;
   final Map<String, dynamic> post;
+  final String? currentAccountId;
   @override
   State<CommentsPage> createState() => _CommentsPageState();
 }
@@ -2106,6 +2119,35 @@ class _CommentsPageState extends State<CommentsPage> {
     }
   }
 
+  Future<void> deleteOwnComment(Map<String, dynamic> item) async {
+    final id = value(item, 'id')?.toString();
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar comentario'),
+        content: const Text('El comentario dejará de aparecer.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.api.deleteComment(id);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Comentarios')),
@@ -2137,16 +2179,28 @@ class _CommentsPageState extends State<CommentsPage> {
                       child: ListTile(
                         title: Text(value(item, 'author') as String? ?? ''),
                         subtitle: Text(value(item, 'body') as String? ?? ''),
-                        trailing: value(item, 'parent_comment_id') == null
-                            ? IconButton(
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (value(item, 'parent_comment_id') == null)
+                              IconButton(
                                 tooltip: 'Responder',
                                 icon: const Icon(Icons.reply),
                                 onPressed: () => setState(() {
                                   replyTo = value(item, 'id')?.toString();
                                   idempotencyKey = null;
                                 }),
-                              )
-                            : null,
+                              ),
+                            if (widget.currentAccountId != null &&
+                                value(item, 'author_id') ==
+                                    widget.currentAccountId)
+                              IconButton(
+                                tooltip: 'Eliminar comentario',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => deleteOwnComment(item),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
