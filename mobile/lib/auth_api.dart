@@ -171,11 +171,8 @@ class AuthApi {
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
 
-  Future<void> revokeSession(String sessionId) async => _send(
-    '/v1/sessions',
-    method: 'POST',
-    body: {'session_id': sessionId},
-  );
+  Future<void> revokeSession(String sessionId) async =>
+      _send('/v1/sessions', method: 'POST', body: {'session_id': sessionId});
 
   Future<List<dynamic>> communities() async =>
       (await _send('/v1/communities')) as List<dynamic>;
@@ -270,6 +267,24 @@ class AuthApi {
             '/v1/posts/$postId/comments',
             method: 'POST',
             body: {'body': body},
+            headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
+          ))
+          as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> replyComment(
+    String postId,
+    String parentCommentId,
+    String body, {
+    String? idempotencyKey,
+  }) async =>
+      (await _send(
+            '/v1/responder',
+            method: 'POST',
+            body: {
+              'post_id': postId,
+              'parent_comment_id': parentCommentId,
+              'body': body,
+            },
             headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
           ))
           as Map<String, dynamic>;
