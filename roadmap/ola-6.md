@@ -25,5 +25,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2250 | B152 | Permitir retirar rol de líder | Implementado |
 | 2251 | B153 | Añadir cliente para retirar rol de líder | Implementado |
 | 2252 | B154 | Gestionar roles de líderes en el directorio | Implementado |
+| 2253 | B155 | Filtrar líderes en el directorio comunitario | Implementado |
 
 Siguientes prioridades: portada/imagen de comunidad, filtros adicionales del directorio y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
