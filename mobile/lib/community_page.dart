@@ -1421,6 +1421,21 @@ class _FeedPageState extends State<FeedPage> {
           ),
         ),
         IconButton(
+          tooltip: 'Enviar feedback de beta',
+          icon: const Icon(Icons.feedback_outlined),
+          onPressed: () => Navigator.push(
+            context,
+            aminoRoute(
+              '/communities/feedback',
+              CommunityFeedbackPage(
+                api: widget.api,
+                communityId: communityId,
+                canReview: value(widget.community, 'role') == 'leader',
+              ),
+            ),
+          ),
+        ),
+        IconButton(
           tooltip: 'Cambiar alias en esta comunidad',
           icon: const Icon(Icons.badge_outlined),
           onPressed: setAlias,
@@ -2627,6 +2642,204 @@ class _CommunityModerationPageState extends State<CommunityModerationPage> {
                           .toString() ??
                       '',
                 ),
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+class CommunityFeedbackPage extends StatefulWidget {
+  const CommunityFeedbackPage({
+    super.key,
+    required this.api,
+    required this.communityId,
+    required this.canReview,
+  });
+  final AuthApi api;
+  final String communityId;
+  final bool canReview;
+
+  @override
+  State<CommunityFeedbackPage> createState() => _CommunityFeedbackPageState();
+}
+
+class _CommunityFeedbackPageState extends State<CommunityFeedbackPage> {
+  final body = TextEditingController();
+  String category = 'idea';
+  bool sending = false;
+
+  @override
+  void dispose() {
+    body.dispose();
+    super.dispose();
+  }
+
+  Future<void> send() async {
+    final text = body.text.trim();
+    if (text.runes.length < 20) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cuéntanos un poco más: mínimo 20 caracteres.')),
+      );
+      return;
+    }
+    setState(() => sending = true);
+    try {
+      await widget.api.submitCommunityFeedback(
+        widget.communityId,
+        category,
+        text,
+      );
+      if (!mounted) return;
+      body.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gracias. Tu feedback quedó guardado.')),
+      );
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo enviar el feedback: ${e.message}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Feedback de beta'),
+      actions: [
+        if (widget.canReview)
+          IconButton(
+            tooltip: 'Ver feedback recibido',
+            icon: const Icon(Icons.inbox_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              aminoRoute(
+                '/communities/feedback/inbox',
+                CommunityFeedbackInboxPage(
+                  api: widget.api,
+                  communityId: widget.communityId,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(Spacing.medium),
+      children: [
+        const Text(
+          'Comparte errores e ideas para mejorar esta comunidad. El equipo de líderes podrá leer los envíos.',
+        ),
+        const SizedBox(height: Spacing.medium),
+        DropdownButtonFormField<String>(
+          value: category,
+          decoration: const InputDecoration(labelText: 'Tipo de feedback'),
+          items: const [
+            DropdownMenuItem(value: 'idea', child: Text('Idea')),
+            DropdownMenuItem(value: 'bug', child: Text('Problema o error')),
+            DropdownMenuItem(value: 'other', child: Text('Otro')),
+          ],
+          onChanged: sending ? null : (value) => setState(() => category = value ?? 'idea'),
+        ),
+        const SizedBox(height: Spacing.medium),
+        TextField(
+          controller: body,
+          minLines: 5,
+          maxLines: 10,
+          maxLength: 2000,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Cuéntanos qué pasó o qué mejorarías',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: Spacing.medium),
+        FilledButton.icon(
+          onPressed: sending ? null : send,
+          icon: sending
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.send_outlined),
+          label: Text(sending ? 'Enviando…' : 'Enviar feedback'),
+        ),
+        const SizedBox(height: Spacing.small),
+        const Text('Puedes enviar hasta 5 comentarios por hora.'),
+      ],
+    ),
+  );
+}
+
+class CommunityFeedbackInboxPage extends StatefulWidget {
+  const CommunityFeedbackInboxPage({
+    super.key,
+    required this.api,
+    required this.communityId,
+  });
+  final AuthApi api;
+  final String communityId;
+
+  @override
+  State<CommunityFeedbackInboxPage> createState() =>
+      _CommunityFeedbackInboxPageState();
+}
+
+class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage> {
+  List<dynamic> entries = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final result = await widget.api.communityFeedback(widget.communityId);
+      if (mounted) setState(() { entries = result; loading = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { error = e.message; loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Feedback recibido (${entries.length})')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              emptyMessage: '',
+              onRetry: refresh,
+            ),
+          if (!loading && error == null && entries.isEmpty)
+            const ListTile(title: Text('Todavía no se ha enviado feedback.')),
+          for (final entry in entries)
+            if (entry is Map<String, dynamic>)
+              ListTile(
+                leading: const Icon(Icons.feedback_outlined),
+                title: Text(
+                  '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug' ? 'Problema' : entry['category'] == 'idea' ? 'Idea' : 'Otro'}',
+                ),
+                subtitle: Text(
+                  '${entry['body'] as String? ?? ''}\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
+                ),
+                isThreeLine: true,
               ),
         ],
       ),
