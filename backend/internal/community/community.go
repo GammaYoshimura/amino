@@ -160,6 +160,7 @@ func (s *Service) addLike(ctx context.Context, postID, accountID string) (int64,
 }
 
 func (s *Service) removeLike(ctx context.Context, postID, accountID string) error {
+	// DELETE remains safe on retry after the like row has already been removed.
 	_, err := s.DB.Exec(ctx, "DELETE FROM post_likes l USING posts p,memberships m WHERE l.post_id=p.id AND p.community_id=m.community_id AND l.account_id=m.account_id AND p.id=$1::uuid AND l.account_id=$2::uuid", postID, accountID)
 	return err
 }
