@@ -593,6 +593,7 @@ class _FeedPageState extends State<FeedPage> {
   String? error;
   String? pendingCategoryPost;
   String? pendingCategory;
+  String? pendingLikePost;
   String get communityId => value(widget.community, 'id') as String;
   @override
   void initState() {
@@ -622,6 +623,17 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> retryPendingCategory() async {
+    final likePostId = pendingLikePost;
+    if (likePostId != null) {
+      try {
+        await widget.api.likePost(likePostId);
+        pendingLikePost = null;
+        await refresh();
+      } on AuthException catch (e) {
+        if (mounted) setState(() => error = e.message);
+      }
+      return;
+    }
     final post = pendingCategoryPost;
     final category = pendingCategory;
     if (post == null || category == null) {
@@ -870,6 +882,19 @@ class _FeedPageState extends State<FeedPage> {
       await widget.api.classifyPost(id, choice);
       pendingCategoryPost = null;
       pendingCategory = null;
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
+  Future<void> likePost(Map<String, dynamic> post) async {
+    final id = value(post, 'id')?.toString();
+    if (id == null || value(post, 'liked_by_me') == true) return;
+    pendingLikePost = id;
+    try {
+      await widget.api.likePost(id);
+      pendingLikePost = null;
       await refresh();
     } on AuthException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -1238,6 +1263,18 @@ class _FeedPageState extends State<FeedPage> {
                             icon: const Icon(Icons.chat_bubble_outline),
                             label: const Text('Comentarios'),
                           ),
+                          IconButton(
+                            tooltip: 'Me gusta',
+                            onPressed: value(post, 'liked_by_me') == true
+                                ? null
+                                : () => likePost(post),
+                            icon: Icon(
+                              value(post, 'liked_by_me') == true
+                                  ? Icons.favorite
+                                  : Icons.favorite_border,
+                            ),
+                          ),
+                          Text('${value(post, 'likes_count') ?? 0}'),
                           if (widget.currentAccountId != null &&
                               value(post, 'author_id') ==
                                   widget.currentAccountId) ...[

@@ -73,6 +73,8 @@ type item struct {
 	Version    int
 	ParentCommentID *string `json:"parent_comment_id,omitempty"`
 	Category string `json:"category,omitempty"`
+	LikesCount int `json:"likes_count,omitempty"`
+	LikedByMe bool `json:"liked_by_me,omitempty"`
 }
 
 func (s *Service) setCategory(ctx context.Context, postID, accountID, category string) error {
@@ -543,7 +545,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 503)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version,p.category FROM posts p JOIN accounts a ON a.id=p.author_id WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"))
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version,p.category,(SELECT count(*)::int FROM post_likes l WHERE l.post_id=p.id),EXISTS(SELECT 1 FROM post_likes mine WHERE mine.post_id=p.id AND mine.account_id=$2::uuid) FROM posts p JOIN accounts a ON a.id=p.author_id JOIN memberships me ON me.community_id=p.community_id AND me.account_id=$2::uuid WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"), auth.Current(r).ID)
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -552,7 +554,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 	v := make([]item, 0)
 	for rows.Next() {
 		var x item
-		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID, &x.Version, &x.Category) != nil {
+		if rows.Scan(&x.ID, &x.Title, &x.Body, &x.CreatedAt, &x.Author, &x.AuthorID, &x.Version, &x.Category, &x.LikesCount, &x.LikedByMe) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
