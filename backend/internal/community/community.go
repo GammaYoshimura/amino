@@ -125,7 +125,8 @@ func (s *Service) removeComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) markCommentRemoved(ctx context.Context, commentID, accountID string) error {
-	_, err := s.DB.Exec(ctx, "UPDATE comments c SET deleted_at=COALESCE(c.deleted_at,now()) FROM posts p JOIN memberships m ON m.community_id=p.community_id WHERE c.post_id=p.id AND c.id=$1::uuid AND c.author_id=$2::uuid AND m.account_id=$2::uuid", commentID, accountID)
+	var removedID string
+	err := s.DB.QueryRow(ctx, "UPDATE comments c SET deleted_at=COALESCE(c.deleted_at,now()) FROM posts p JOIN memberships m ON m.community_id=p.community_id WHERE c.post_id=p.id AND c.id=$1::uuid AND c.author_id=$2::uuid AND m.account_id=$2::uuid RETURNING c.id", commentID, accountID).Scan(&removedID)
 	return err
 }
 
