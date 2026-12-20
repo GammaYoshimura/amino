@@ -1957,6 +1957,7 @@ class _CommentsPageState extends State<CommentsPage> {
   bool loading = true;
   bool sending = false;
   String? idempotencyKey;
+  String? replyTo;
   String get postId => value(widget.post, 'id') as String;
   @override
   void initState() {
@@ -1996,13 +1997,23 @@ class _CommentsPageState extends State<CommentsPage> {
     });
     try {
       idempotencyKey ??= widget.api.newIdempotencyKey();
-      await widget.api.comment(
-        postId,
-        body.text,
-        idempotencyKey: idempotencyKey,
-      );
+      if (replyTo == null) {
+        await widget.api.comment(
+          postId,
+          body.text,
+          idempotencyKey: idempotencyKey,
+        );
+      } else {
+        await widget.api.replyComment(
+          postId,
+          replyTo!,
+          body.text,
+          idempotencyKey: idempotencyKey,
+        );
+      }
       body.clear();
       idempotencyKey = null;
+      replyTo = null;
       await refresh();
     } on AuthException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -2027,9 +2038,28 @@ class _CommentsPageState extends State<CommentsPage> {
             children: [
               for (final item in comments)
                 if (item is Map<String, dynamic>)
-                  ListTile(
-                    title: Text(value(item, 'author') as String? ?? ''),
-                    subtitle: Text(value(item, 'body') as String? ?? ''),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: value(item, 'parent_comment_id') == null
+                          ? 0
+                          : Spacing.large,
+                    ),
+                    child: Card(
+                      child: ListTile(
+                        title: Text(value(item, 'author') as String? ?? ''),
+                        subtitle: Text(value(item, 'body') as String? ?? ''),
+                        trailing: value(item, 'parent_comment_id') == null
+                            ? IconButton(
+                                tooltip: 'Responder',
+                                icon: const Icon(Icons.reply),
+                                onPressed: () => setState(() {
+                                  replyTo = value(item, 'id')?.toString();
+                                  idempotencyKey = null;
+                                }),
+                              )
+                            : null,
+                      ),
+                    ),
                   ),
             ],
           ),
@@ -2048,8 +2078,10 @@ class _CommentsPageState extends State<CommentsPage> {
                       idempotencyKey = null;
                       if (error != null) setState(() => error = null);
                     },
-                    decoration: const InputDecoration(
-                      hintText: 'Escribe un comentario',
+                    decoration: InputDecoration(
+                      hintText: replyTo == null
+                          ? 'Escribe un comentario'
+                          : 'Escribe una respuesta',
                       counterText: '',
                     ),
                   ),
