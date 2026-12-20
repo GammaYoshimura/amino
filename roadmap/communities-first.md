@@ -16,4 +16,4 @@ Al terminar un micromilestone, escoger el siguiente pendiente que desbloquee uno
 
 ## Estado de partida
 
-La APK 31 ya permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. La personalización de comunidad sigue siendo nombre, slug y visibilidad; el alias y la biografía son de cada miembro. Las siguientes prioridades de producto son identidad visual, directorio y herramientas de gestión/moderación.
+La APK 33 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. La personalización ya incluye descripción, reglas y color elegidos por líderes; el alias y la biografía siguen siendo de cada miembro. El directorio permite abrir perfiles. Las siguientes prioridades de producto son portada/imagen, búsqueda de miembros y herramientas de gestión/moderación.
