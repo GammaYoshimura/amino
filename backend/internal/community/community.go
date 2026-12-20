@@ -137,10 +137,11 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
 	communityID := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("community_id")))
-	if !requestKeyPattern.MatchString(communityID) { http.Error(w, "invalid request", http.StatusBadRequest); return }
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !requestKeyPattern.MatchString(communityID) || utf8.RuneCountInString(query)>80 { http.Error(w, "invalid request", http.StatusBadRequest); return }
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT a.id,a.display_name,ca.alias,m.role,m.joined_at FROM memberships m JOIN accounts a ON a.id=m.account_id LEFT JOIN community_aliases ca ON ca.community_id=m.community_id AND ca.account_id=m.account_id WHERE m.community_id=$1::uuid AND EXISTS(SELECT 1 FROM memberships viewer WHERE viewer.community_id=m.community_id AND viewer.account_id=$2::uuid) ORDER BY lower(COALESCE(ca.alias,a.display_name)),m.joined_at,m.account_id LIMIT 100", communityID, auth.Current(r).ID)
+	rows, err := s.DB.Query(ctx, "SELECT a.id,a.display_name,ca.alias,m.role,m.joined_at FROM memberships m JOIN accounts a ON a.id=m.account_id LEFT JOIN community_aliases ca ON ca.community_id=m.community_id AND ca.account_id=m.account_id WHERE m.community_id=$1::uuid AND EXISTS(SELECT 1 FROM memberships viewer WHERE viewer.community_id=m.community_id AND viewer.account_id=$2::uuid) AND ($3='' OR a.display_name ILIKE '%'||$3||'%' OR COALESCE(ca.alias,'') ILIKE '%'||$3||'%') ORDER BY lower(COALESCE(ca.alias,a.display_name)),m.joined_at,m.account_id LIMIT 100", communityID, auth.Current(r).ID, query)
 	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	defer rows.Close()
 	type member struct { AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Alias *string `json:"alias"`; Role string `json:"role"`; JoinedAt time.Time `json:"joined_at"` }
