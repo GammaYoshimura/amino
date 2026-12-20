@@ -112,6 +112,23 @@ func parseRemoveComment(w http.ResponseWriter, r *http.Request) (removeCommentIn
 	return input, true
 }
 
+func (s *Service) removeComment(w http.ResponseWriter, r *http.Request) {
+	input, ok := parseRemoveComment(w, r)
+	if !ok { return }
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	if err := s.markCommentRemoved(ctx, input.CommentID, auth.Current(r).ID); err != nil {
+		http.Error(w, "unavailable", http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) markCommentRemoved(ctx context.Context, commentID, accountID string) error {
+	_, err := s.DB.Exec(ctx, "UPDATE comments c SET deleted_at=COALESCE(c.deleted_at,now()) FROM posts p JOIN memberships m ON m.community_id=p.community_id WHERE c.post_id=p.id AND c.id=$1::uuid AND c.author_id=$2::uuid AND m.account_id=$2::uuid", commentID, accountID)
+	return err
+}
+
 func (s *Service) alias(w http.ResponseWriter, r *http.Request) {
 	request, ok := parseAlias(w, r)
 	if !ok {
