@@ -75,8 +75,18 @@ type item struct {
 }
 
 func (s *Service) setCategory(ctx context.Context, postID, accountID, category string) error {
+	// Assignment is idempotent: repeating the same category converges to the same stored value.
 	_, err := s.DB.Exec(ctx, "UPDATE posts p SET category=$3 FROM memberships m WHERE p.id=$1::uuid AND m.community_id=p.community_id AND m.account_id=$2::uuid AND (p.author_id=$2::uuid OR m.role='leader') AND p.deleted_at IS NULL", postID, accountID, category)
 	return err
+}
+
+func (s *Service) classifyPost(w http.ResponseWriter, r *http.Request) {
+	input, ok := parseCategory(w, r)
+	if !ok { return }
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	if err := s.setCategory(ctx, input.PostID, auth.Current(r).ID, input.Category); err != nil { http.Error(w, "unavailable", http.StatusNotFound); return }
+	out(w, map[string]string{"post_id": input.PostID, "category": input.Category})
 }
 
 func parseReply(w http.ResponseWriter, r *http.Request) (replyInput, bool) {
