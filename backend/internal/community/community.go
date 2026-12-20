@@ -151,6 +151,11 @@ func parseLike(w http.ResponseWriter, r *http.Request) (likeInput, bool) {
 	return input, true
 }
 
+func (s *Service) addLike(ctx context.Context, postID, accountID string) error {
+	_, err := s.DB.Exec(ctx, "INSERT INTO post_likes(post_id,account_id) VALUES($1::uuid,$2::uuid)", postID, accountID)
+	return err
+}
+
 func (s *Service) removeComment(w http.ResponseWriter, r *http.Request) {
 	input, ok := parseRemoveComment(w, r)
 	if !ok { return }
