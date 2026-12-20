@@ -152,7 +152,7 @@ func parseLike(w http.ResponseWriter, r *http.Request) (likeInput, bool) {
 }
 
 func (s *Service) addLike(ctx context.Context, postID, accountID string) error {
-	_, err := s.DB.Exec(ctx, "INSERT INTO post_likes(post_id,account_id) VALUES($1::uuid,$2::uuid)", postID, accountID)
+	_, err := s.DB.Exec(ctx, "INSERT INTO post_likes(post_id,account_id) VALUES($1::uuid,$2::uuid) ON CONFLICT(post_id,account_id) DO NOTHING", postID, accountID)
 	return err
 }
 
