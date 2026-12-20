@@ -138,6 +138,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("DELETE /v1/communities/{id}/members/{account_id}", authed(http.HandlerFunc(s.removeMember)))
 	m.Handle("PUT /v1/communities/{id}/owner/{account_id}", authed(http.HandlerFunc(s.transferOwner)))
 	m.Handle("GET /v1/communities/{id}/moderation", authed(http.HandlerFunc(s.moderationEvents)))
+	m.Handle("DELETE /v1/communities/{id}/leaders/{account_id}", authed(http.HandlerFunc(s.removeLeader)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -230,6 +231,29 @@ func (s *Service) transferOwner(w http.ResponseWriter, r *http.Request) {
 	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(accountID) { http.Error(w,"unavailable",http.StatusNotFound); return }
 	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
 	if err := s.transferCommunityOwner(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) removeCommunityLeader(ctx context.Context, communityID, ownerID, accountID string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil { return err }
+	defer tx.Rollback(ctx)
+	var currentOwner string
+	if err = tx.QueryRow(ctx,"SELECT owner_id FROM communities WHERE id=$1::uuid FOR UPDATE",communityID).Scan(&currentOwner); err != nil { return err }
+	if currentOwner != ownerID || currentOwner == accountID { return pgx.ErrNoRows }
+	tag,err := tx.Exec(ctx,"UPDATE memberships SET role='member' WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='leader'",communityID,accountID)
+	if err != nil { return err }
+	if tag.RowsAffected()==0 { return pgx.ErrNoRows }
+	if _,err = tx.Exec(ctx,"INSERT INTO community_moderation_events(community_id,actor_id,target_id,action) VALUES($1::uuid,$2::uuid,$3::uuid,'leader_removed')",communityID,ownerID,accountID); err != nil { return err }
+	return tx.Commit(ctx)
+}
+
+func (s *Service) removeLeader(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	accountID := strings.ToLower(strings.TrimSpace(r.PathValue("account_id")))
+	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(accountID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	if err := s.removeCommunityLeader(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
