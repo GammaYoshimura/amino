@@ -2364,6 +2364,47 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     }
   }
 
+  Future<void> revokeLeader(Map<String, dynamic> item) async {
+    final name = item['alias'] as String? ??
+        item['display_name'] as String? ??
+        'este líder';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Quitar rol de líder'),
+        content: Text('$name conservará su membresía como miembro normal.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Quitar rol'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.api.revokeCommunityLeader(
+        widget.communityId,
+        item['account_id'] as String,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name ahora es miembro normal.')),
+      );
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo cambiar el rol: ${e.message}')),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -2434,13 +2475,18 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
                             : (action) => switch (action) {
                                 'leader' => appointLeader(item),
                                 'remove' => removeMember(item),
-                                _ => transferOwnership(item),
+                                'transfer' => transferOwnership(item),
+                                _ => revokeLeader(item),
                               },
                         itemBuilder: (context) => item['role'] == 'leader'
                             ? const [
                                 PopupMenuItem(
                                   value: 'transfer',
                                   child: Text('Transferir propiedad'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'revoke',
+                                  child: Text('Quitar rol de líder'),
                                 ),
                               ]
                             : const [
@@ -2515,6 +2561,7 @@ class _CommunityModerationPageState extends State<CommunityModerationPage> {
 
   String actionLabel(String action) => switch (action) {
     'leader_added' => 'nombró líder a',
+    'leader_removed' => 'quitó el rol de líder a',
     'member_removed' => 'retiró a',
     'ownership_transferred' => 'transfirió la propiedad a',
     _ => 'actualizó a',
