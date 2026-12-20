@@ -1560,6 +1560,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   String? error;
   String? pendingNonce;
   String? pendingBody;
+  int lastReadId = 0;
   String get chatId => value(widget.chat, 'id') as String;
   @override
   void initState() {
@@ -1610,6 +1611,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           _addMessage(item);
         loading = false;
       });
+      await markLatestRead();
       _sendPending();
     } on AuthException catch (e) {
       if (mounted)
@@ -1649,6 +1651,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         int.tryParse(value(b, 'id')?.toString() ?? '') ?? 0,
       ),
     );
+    markLatestRead();
     final nonce = value(item, 'nonce')?.toString();
     if (nonce != null && nonce == pendingNonce) {
       final sentBody = pendingBody;
@@ -1656,6 +1659,20 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       pendingBody = null;
       if (sentBody != null && input.text.trim() == sentBody) input.clear();
       error = null;
+    }
+  }
+
+  Future<void> markLatestRead() async {
+    var latest = lastReadId;
+    for (final item in messages) {
+      final id = int.tryParse(value(item, 'id')?.toString() ?? '');
+      if (id != null && id > latest) latest = id;
+    }
+    if (latest <= lastReadId) return;
+    try {
+      lastReadId = await widget.api.markChatRead(chatId, latest);
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
     }
   }
 
