@@ -136,6 +136,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("PATCH /v1/communities/{id}/settings", authed(http.HandlerFunc(s.updateSettings)))
 	m.Handle("POST /v1/communities/{id}/leaders", authed(http.HandlerFunc(s.addLeader)))
 	m.Handle("DELETE /v1/communities/{id}/members/{account_id}", authed(http.HandlerFunc(s.removeMember)))
+	m.Handle("PUT /v1/communities/{id}/owner/{account_id}", authed(http.HandlerFunc(s.transferOwner)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -144,12 +145,12 @@ func (s *Service) members(w http.ResponseWriter, r *http.Request) {
 	if !requestKeyPattern.MatchString(communityID) || utf8.RuneCountInString(query)>80 { http.Error(w, "invalid request", http.StatusBadRequest); return }
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT a.id,a.display_name,ca.alias,m.role,m.joined_at,(c.owner_id=m.account_id) FROM memberships m JOIN communities c ON c.id=m.community_id JOIN accounts a ON a.id=m.account_id LEFT JOIN community_aliases ca ON ca.community_id=m.community_id AND ca.account_id=m.account_id WHERE m.community_id=$1::uuid AND EXISTS(SELECT 1 FROM memberships viewer WHERE viewer.community_id=m.community_id AND viewer.account_id=$2::uuid) AND ($3='' OR a.display_name ILIKE '%'||$3||'%' OR COALESCE(ca.alias,'') ILIKE '%'||$3||'%') ORDER BY lower(COALESCE(ca.alias,a.display_name)),m.joined_at,m.account_id LIMIT 100", communityID, auth.Current(r).ID, query)
+	rows, err := s.DB.Query(ctx, "SELECT a.id,a.display_name,ca.alias,m.role,m.joined_at,(c.owner_id=m.account_id),(c.owner_id=$2::uuid) FROM memberships m JOIN communities c ON c.id=m.community_id JOIN accounts a ON a.id=m.account_id LEFT JOIN community_aliases ca ON ca.community_id=m.community_id AND ca.account_id=m.account_id WHERE m.community_id=$1::uuid AND EXISTS(SELECT 1 FROM memberships viewer WHERE viewer.community_id=m.community_id AND viewer.account_id=$2::uuid) AND ($3='' OR a.display_name ILIKE '%'||$3||'%' OR COALESCE(ca.alias,'') ILIKE '%'||$3||'%') ORDER BY lower(COALESCE(ca.alias,a.display_name)),m.joined_at,m.account_id LIMIT 100", communityID, auth.Current(r).ID, query)
 	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	defer rows.Close()
-	type member struct { AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Alias *string `json:"alias"`; Role string `json:"role"`; JoinedAt time.Time `json:"joined_at"`; IsOwner bool `json:"is_owner"` }
+	type member struct { AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Alias *string `json:"alias"`; Role string `json:"role"`; JoinedAt time.Time `json:"joined_at"`; IsOwner bool `json:"is_owner"`; CanManage bool `json:"can_manage"` }
 	result := make([]member,0)
-	for rows.Next() { var item member; if rows.Scan(&item.AccountID,&item.DisplayName,&item.Alias,&item.Role,&item.JoinedAt,&item.IsOwner)!=nil { http.Error(w,"unavailable",503); return }; result=append(result,item) }
+	for rows.Next() { var item member; if rows.Scan(&item.AccountID,&item.DisplayName,&item.Alias,&item.Role,&item.JoinedAt,&item.IsOwner,&item.CanManage)!=nil { http.Error(w,"unavailable",503); return }; result=append(result,item) }
 	if rows.Err()!=nil { http.Error(w,"unavailable",503); return }
 	out(w,result)
 }
@@ -201,6 +202,29 @@ func (s *Service) removeMember(w http.ResponseWriter, r *http.Request) {
 	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(accountID) { http.Error(w,"unavailable",http.StatusNotFound); return }
 	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
 	if err := s.removeCommunityMember(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) transferCommunityOwner(ctx context.Context, communityID, ownerID, accountID string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil { return err }
+	defer tx.Rollback(ctx)
+	var currentOwner string
+	if err = tx.QueryRow(ctx, "SELECT owner_id FROM communities WHERE id=$1::uuid FOR UPDATE", communityID).Scan(&currentOwner); err != nil { return err }
+	if currentOwner != ownerID || currentOwner == accountID { return pgx.ErrNoRows }
+	var eligible bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid AND role='leader')", communityID,accountID).Scan(&eligible); err != nil { return err }
+	if !eligible { return pgx.ErrNoRows }
+	if _, err = tx.Exec(ctx, "UPDATE communities SET owner_id=$2::uuid WHERE id=$1::uuid", communityID,accountID); err != nil { return err }
+	return tx.Commit(ctx)
+}
+
+func (s *Service) transferOwner(w http.ResponseWriter, r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	accountID := strings.ToLower(strings.TrimSpace(r.PathValue("account_id")))
+	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(accountID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	if err := s.transferCommunityOwner(ctx,communityID,auth.Current(r).ID,accountID); err != nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
