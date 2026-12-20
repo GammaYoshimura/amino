@@ -219,6 +219,9 @@ class AuthApi {
       (await _send('/v1/communities/$id/join', method: 'POST'))
           as Map<String, dynamic>;
 
+  Future<void> leaveCommunity(String id) async =>
+      _send('/v1/salir', method: 'POST', body: {'community_id': id});
+
   Future<List<dynamic>> feed(String id) async =>
       (await _send('/v1/communities/$id/posts')) as List<dynamic>;
 
