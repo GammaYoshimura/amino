@@ -180,6 +180,21 @@ class AuthApi {
   Future<List<dynamic>> communityModerationEvents(String communityId) async =>
       (await _send('/v1/communities/$communityId/moderation')) as List<dynamic>;
 
+  Future<Map<String, dynamic>> submitCommunityFeedback(
+    String communityId,
+    String category,
+    String body,
+  ) async =>
+      (await _send(
+            '/v1/communities/$communityId/feedback',
+            method: 'POST',
+            body: {'category': category, 'body': body},
+          ))
+          as Map<String, dynamic>;
+
+  Future<List<dynamic>> communityFeedback(String communityId) async =>
+      (await _send('/v1/communities/$communityId/feedback')) as List<dynamic>;
+
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
 
