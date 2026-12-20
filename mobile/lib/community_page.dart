@@ -1418,6 +1418,44 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
     }
   }
 
+  Future<void> leave(Map<String, dynamic> room) async {
+    final id = value(room, 'chat_id')?.toString();
+    if (id == null) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Abandonar sala'),
+        content: Text(
+          '¿Quieres abandonar ${value(room, 'chat_name') ?? 'esta sala'}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Abandonar'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    try {
+      await widget.api.leaveChat(id);
+      if (mounted)
+        setState(
+          () => rooms.removeWhere(
+            (item) =>
+                item is Map<String, dynamic> &&
+                value(item, 'chat_id')?.toString() == id,
+          ),
+        );
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Mis salas')),
@@ -1457,7 +1495,17 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
                     '${value(raw, 'community_name') ?? 'Comunidad'} · ${value(raw, 'participants') ?? 0} participantes\n${value(raw, 'last_message') ?? 'Sin mensajes todavía'}',
                   ),
                   isThreeLine: true,
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (action) {
+                      if (action == 'leave') leave(raw);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'leave',
+                        child: Text('Abandonar sala'),
+                      ),
+                    ],
+                  ),
                   onTap: () => Navigator.of(context).push(
                     aminoRoute(
                       '/chat/room',
