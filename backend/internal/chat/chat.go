@@ -53,6 +53,12 @@ func parseReadInput(w http.ResponseWriter, r *http.Request) (readInput, bool) {
 	input.ChatID = strings.ToLower(strings.TrimSpace(input.ChatID))
 	return input, true
 }
+
+func (s *Service) saveReadPosition(ctx context.Context, accountID string, input readInput) (int64, error) {
+	var saved int64
+	err := s.DB.QueryRow(ctx, "INSERT INTO chat_read_positions(chat_id,account_id,last_read_message_id) SELECT cm.chat_id,cm.account_id,$3 FROM chat_members cm JOIN chats c ON c.id=cm.chat_id JOIN memberships m ON m.community_id=c.community_id AND m.account_id=cm.account_id WHERE cm.chat_id=$1::uuid AND cm.account_id=$2::uuid AND ($3=0 OR EXISTS(SELECT 1 FROM chat_messages msg WHERE msg.chat_id=cm.chat_id AND msg.id=$3)) ON CONFLICT(chat_id,account_id) DO UPDATE SET last_read_message_id=EXCLUDED.last_read_message_id,updated_at=now() RETURNING last_read_message_id", input.ChatID, accountID, input.LastReadID).Scan(&saved)
+	return saved, err
+}
 type event struct {
 	ID        int64      `json:"id"`
 	Body      string     `json:"body"`
