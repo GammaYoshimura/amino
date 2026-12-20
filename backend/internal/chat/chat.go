@@ -110,9 +110,14 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
 	if !ok { return }
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	_, err := s.DB.Exec(ctx, "DELETE FROM chat_members cm USING chats c,memberships m WHERE cm.chat_id=c.id AND cm.account_id=$2::uuid AND c.id=$1::uuid AND m.community_id=c.community_id AND m.account_id=$2::uuid", chatID, auth.Current(r).ID)
+	err := s.leaveRoom(ctx, chatID, auth.Current(r).ID)
 	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) leaveRoom(ctx context.Context, chatID, accountID string) error {
+	_, err := s.DB.Exec(ctx, "DELETE FROM chat_members cm USING chats c,memberships m WHERE cm.chat_id=c.id AND cm.account_id=$2::uuid AND c.id=$1::uuid AND m.community_id=c.community_id AND m.account_id=$2::uuid", chatID, accountID)
+	return err
 }
 
 func parseLeaveChat(w http.ResponseWriter, r *http.Request) (string, bool) {
