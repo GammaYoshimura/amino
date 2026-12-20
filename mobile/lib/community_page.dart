@@ -2263,6 +2263,49 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     }
   }
 
+  Future<void> removeMember(Map<String, dynamic> item) async {
+    final name = item['alias'] as String? ??
+        item['display_name'] as String? ??
+        'este miembro';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Quitar miembro'),
+        content: Text(
+          'Se quitará a $name de la comunidad y perderá acceso a sus publicaciones privadas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Quitar miembro'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.api.removeCommunityMember(
+        widget.communityId,
+        item['account_id'] as String,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name ya no pertenece a la comunidad.')),
+      );
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo quitar a $name: ${e.message}')),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -2326,10 +2369,23 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
                 ),
                 subtitle: Text(item['role'] == 'leader' ? 'Líder' : 'Miembro'),
                 trailing: item['is_owner'] == true && item['role'] != 'leader'
-                    ? IconButton(
-                        tooltip: 'Nombrar líder',
-                        onPressed: loading ? null : () => appointLeader(item),
-                        icon: const Icon(Icons.admin_panel_settings_outlined),
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Gestionar miembro',
+                        onSelected: loading
+                            ? null
+                            : (action) => action == 'leader'
+                            ? appointLeader(item)
+                            : removeMember(item),
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'leader',
+                            child: Text('Nombrar líder'),
+                          ),
+                          PopupMenuItem(
+                            value: 'remove',
+                            child: Text('Quitar miembro'),
+                          ),
+                        ],
                       )
                     : const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
