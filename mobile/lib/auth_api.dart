@@ -323,6 +323,17 @@ class AuthApi {
   Future<void> leaveChat(String chatId) async =>
       _send('/v1/salir-sala', method: 'POST', body: {'chat_id': chatId});
 
+  Future<int> markChatRead(String chatId, int lastReadId) async {
+    final result =
+        await _send(
+              '/v1/lectura',
+              method: 'POST',
+              body: {'chat_id': chatId, 'last_read_id': lastReadId},
+            )
+            as Map<String, dynamic>;
+    return int.tryParse(result['last_read_id']?.toString() ?? '') ?? lastReadId;
+  }
+
   Future<List<dynamic>> chatMessages(String chatId, {int? after}) async =>
       (await _send(
             '/v1/chats/$chatId/messages${after == null ? '' : '?after=$after'}',
