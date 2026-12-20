@@ -152,6 +152,40 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> leaveCommunity(Map<String, dynamic> item) async {
+    final id = value(item, 'id')?.toString();
+    if (id == null) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Salir de la comunidad'),
+        content: Text(
+          '¿Quieres salir de ${value(item, 'name') ?? 'esta comunidad'}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Salir'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    try {
+      await widget.api.leaveCommunity(id);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> create() async {
     final name = TextEditingController();
     final slug = TextEditingController();
@@ -415,6 +449,17 @@ class _HomePageState extends State<HomePage> {
                       ),
                       subtitle: Text(
                         'amino/' + (value(item, 'slug') as String? ?? ''),
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (action) {
+                          if (action == 'leave') leaveCommunity(item);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'leave',
+                            child: Text('Salir de la comunidad'),
+                          ),
+                        ],
                       ),
                       onTap: () => Navigator.push(
                         context,
