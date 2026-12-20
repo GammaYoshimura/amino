@@ -10,5 +10,11 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2235 | B137 | Buscar miembros por nombre público o alias | Implementado |
 | 2236 | B138 | Añadir búsqueda de miembros al cliente | Implementado |
 | 2237 | B139 | Buscar desde el directorio de comunidad | Implementado |
+| 2238 | B140 | Permitir al propietario nombrar líderes | Implementado |
+| 2239 | B141 | Añadir cliente para nombrar líderes | Implementado |
+| 2240 | B142 | Nombrar líderes desde el directorio | Implementado |
+| 2241 | B143 | Permitir al propietario retirar miembros | Implementado |
+| 2242 | B144 | Añadir cliente para retirar miembros | Implementado |
+| 2243 | B145 | Gestionar líderes y miembros desde el directorio | Implementado |
 
-Siguientes prioridades: portada/imagen de comunidad, filtros adicionales de directorio, controles de moderación y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
+Siguientes prioridades: portada/imagen de comunidad, filtros adicionales de directorio, historial de moderación y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
