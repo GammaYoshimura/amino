@@ -8,6 +8,10 @@ Empieza por [la Ola 0](ola-0.md). El número de paso da el orden recomendado. Pa
 
 [Índice maestro por dominio](indice.md) · [Seguimiento en CSV](seguimiento.csv) · [Especificación original ampliada](../especificacion.md)
 
+## Prioridad de producto vigente
+
+La estrategia es **communities first**: prioriza identidad y personalización de comunidades, descubrimiento y pertenencia, participación, y herramientas seguras de gestión. El roadmap numérico sigue siendo el registro oficial; el orden de los pasos no obliga a terminar funciones menos importantes antes de entregar una beta. Consulta la [estrategia communities first](communities-first.md) para el corte de beta y las prioridades de selección.
+
 | Ola | Alcance | Pasos | Cantidad | Horas estimadas |
 |---|---|---:|---:|---:|
 | 0 | [Cimientos y diseño](ola-0.md) | 1–49 | 49 | 126 |
