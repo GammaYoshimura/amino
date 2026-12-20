@@ -37,6 +37,7 @@ class _HomePageState extends State<HomePage> {
   bool dailyLoading = true;
   bool claiming = false;
   String? error;
+  String? pendingCommunityLeave;
   String? dailyError;
   late String displayName;
   int selectedTab = 2;
@@ -175,14 +176,28 @@ class _HomePageState extends State<HomePage> {
       ),
     );
     if (approved != true) return;
+    pendingCommunityLeave = id;
     try {
       await widget.api.leaveCommunity(id);
+      pendingCommunityLeave = null;
       await refresh();
     } on AuthException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
+  Future<void> retryCommunityLeave() async {
+    final id = pendingCommunityLeave;
+    if (id == null) {
+      await refresh();
+      return;
+    }
+    try {
+      await widget.api.leaveCommunity(id);
+      pendingCommunityLeave = null;
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
     }
   }
 
@@ -437,7 +452,7 @@ class _HomePageState extends State<HomePage> {
                 empty: communities.isEmpty,
                 emptyMessage:
                     'Todavía no tienes comunidades. Crea una para empezar.',
-                onRetry: refresh,
+                onRetry: retryCommunityLeave,
               ),
               for (final item in communities)
                 if (item is Map<String, dynamic>)
