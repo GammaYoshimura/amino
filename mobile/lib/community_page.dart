@@ -2055,6 +2055,7 @@ class _CommentsPageState extends State<CommentsPage> {
   bool sending = false;
   String? idempotencyKey;
   String? replyTo;
+  String? pendingDeleteId;
   String get postId => value(widget.post, 'id') as String;
   @override
   void initState() {
@@ -2140,8 +2141,10 @@ class _CommentsPageState extends State<CommentsPage> {
       ),
     );
     if (confirmed != true) return;
+    pendingDeleteId = id;
     try {
       await widget.api.deleteComment(id);
+      pendingDeleteId = null;
       await refresh();
     } on AuthException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -2159,7 +2162,20 @@ class _CommentsPageState extends State<CommentsPage> {
             content: Text(error!),
             actions: [
               TextButton(
-                onPressed: sending ? null : send,
+                onPressed: sending
+                    ? null
+                    : pendingDeleteId == null
+                    ? send
+                    : () async {
+                        final id = pendingDeleteId!;
+                        try {
+                          await widget.api.deleteComment(id);
+                          pendingDeleteId = null;
+                          await refresh();
+                        } on AuthException catch (e) {
+                          if (mounted) setState(() => error = e.message);
+                        }
+                      },
                 child: const Text('Reintentar'),
               ),
             ],
