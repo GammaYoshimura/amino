@@ -890,10 +890,14 @@ class _FeedPageState extends State<FeedPage> {
 
   Future<void> likePost(Map<String, dynamic> post) async {
     final id = value(post, 'id')?.toString();
-    if (id == null || value(post, 'liked_by_me') == true) return;
+    if (id == null) return;
     pendingLikePost = id;
     try {
-      await widget.api.likePost(id);
+      if (value(post, 'liked_by_me') == true) {
+        await widget.api.unlikePost(id);
+      } else {
+        await widget.api.likePost(id);
+      }
       pendingLikePost = null;
       await refresh();
     } on AuthException catch (e) {
@@ -1264,10 +1268,10 @@ class _FeedPageState extends State<FeedPage> {
                             label: const Text('Comentarios'),
                           ),
                           IconButton(
-                            tooltip: 'Me gusta',
-                            onPressed:
-                                value(post, 'liked_by_me') == true ||
-                                    pendingLikePost == value(post, 'id')
+                            tooltip: value(post, 'liked_by_me') == true
+                                ? 'Quitar me gusta'
+                                : 'Me gusta',
+                            onPressed: pendingLikePost == value(post, 'id')
                                 ? null
                                 : () => likePost(post),
                             icon: Icon(
