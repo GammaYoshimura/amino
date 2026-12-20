@@ -591,6 +591,8 @@ class _FeedPageState extends State<FeedPage> {
   List<dynamic> posts = [];
   bool loading = true;
   String? error;
+  String? pendingCategoryPost;
+  String? pendingCategory;
   String get communityId => value(widget.community, 'id') as String;
   @override
   void initState() {
@@ -616,6 +618,23 @@ class _FeedPageState extends State<FeedPage> {
           error = e.message;
           loading = false;
         });
+    }
+  }
+
+  Future<void> retryPendingCategory() async {
+    final post = pendingCategoryPost;
+    final category = pendingCategory;
+    if (post == null || category == null) {
+      await refresh();
+      return;
+    }
+    try {
+      await widget.api.classifyPost(post, category);
+      pendingCategoryPost = null;
+      pendingCategory = null;
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
     }
   }
 
@@ -845,14 +864,15 @@ class _FeedPageState extends State<FeedPage> {
       ),
     );
     if (choice == null) return;
+    pendingCategoryPost = id;
+    pendingCategory = choice;
     try {
       await widget.api.classifyPost(id, choice);
+      pendingCategoryPost = null;
+      pendingCategory = null;
       await refresh();
     } on AuthException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => error = e.message);
     }
   }
 
@@ -1179,7 +1199,7 @@ class _FeedPageState extends State<FeedPage> {
             error: error,
             empty: posts.isEmpty,
             emptyMessage: 'El feed está vacío. Sé el primero en publicar.',
-            onRetry: refresh,
+            onRetry: retryPendingCategory,
           ),
           for (final post in posts)
             if (post is Map<String, dynamic>)
