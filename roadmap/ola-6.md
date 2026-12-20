@@ -19,5 +19,8 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2244 | B146 | Transferir propiedad de comunidad a otro líder | Implementado |
 | 2245 | B147 | Añadir cliente de transferencia de propiedad | Implementado |
 | 2246 | B148 | Transferir propiedad desde el directorio | Implementado |
+| 2247 | B149 | Registrar acciones de gestión comunitaria | Implementado |
+| 2248 | B150 | Añadir cliente del historial de moderación | Implementado |
+| 2249 | B151 | Mostrar historial de moderación a líderes | Implementado |
 
-Siguientes prioridades: portada/imagen de comunidad, filtros adicionales de directorio, historial de moderación y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
+Siguientes prioridades: portada/imagen de comunidad, filtros adicionales del directorio y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
