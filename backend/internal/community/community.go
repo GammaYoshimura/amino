@@ -71,6 +71,12 @@ type item struct {
 	AuthorID   string
 	Version    int
 	ParentCommentID *string `json:"parent_comment_id,omitempty"`
+	Category string `json:"category,omitempty"`
+}
+
+func (s *Service) setCategory(ctx context.Context, postID, accountID, category string) error {
+	_, err := s.DB.Exec(ctx, "UPDATE posts SET category=$3 WHERE id=$1::uuid AND author_id=$2::uuid AND deleted_at IS NULL", postID, accountID, category)
+	return err
 }
 
 func parseReply(w http.ResponseWriter, r *http.Request) (replyInput, bool) {
