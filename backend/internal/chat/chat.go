@@ -111,11 +111,15 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
 	err := s.leaveRoom(ctx, chatID, auth.Current(r).ID)
+	if errors.Is(err, pgx.ErrNoRows) { http.Error(w, "unavailable", http.StatusNotFound); return }
 	if err != nil { http.Error(w, "unavailable", http.StatusServiceUnavailable); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) leaveRoom(ctx context.Context, chatID, accountID string) error {
+	var allowed bool
+	if err := s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM chats c JOIN memberships m ON m.community_id=c.community_id WHERE c.id=$1::uuid AND m.account_id=$2::uuid)", chatID, accountID).Scan(&allowed); err != nil { return err }
+	if !allowed { return pgx.ErrNoRows }
 	// DELETE succeeds when the row is already absent, so a client can safely retry after a lost response.
 	_, err := s.DB.Exec(ctx, "DELETE FROM chat_members cm USING chats c,memberships m WHERE cm.chat_id=c.id AND cm.account_id=$2::uuid AND c.id=$1::uuid AND m.community_id=c.community_id AND m.account_id=$2::uuid", chatID, accountID)
 	return err
