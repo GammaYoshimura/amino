@@ -1192,6 +1192,17 @@ class _FeedPageState extends State<FeedPage> {
       title: Text(value(widget.community, 'name') as String? ?? 'Comunidad'),
       actions: [
         IconButton(
+          tooltip: 'Miembros',
+          icon: const Icon(Icons.people_outline),
+          onPressed: () => Navigator.push(
+            context,
+            aminoRoute(
+              '/communities/members',
+              CommunityMembersPage(api: widget.api, communityId: communityId),
+            ),
+          ),
+        ),
+        IconButton(
           tooltip: 'Cambiar alias en esta comunidad',
           icon: const Icon(Icons.badge_outlined),
           onPressed: setAlias,
@@ -1925,6 +1936,104 @@ class SessionsPage extends StatefulWidget {
 
   @override
   State<SessionsPage> createState() => _SessionsPageState();
+}
+
+class CommunityMembersPage extends StatefulWidget {
+  const CommunityMembersPage({
+    super.key,
+    required this.api,
+    required this.communityId,
+  });
+  final AuthApi api;
+  final String communityId;
+  @override
+  State<CommunityMembersPage> createState() => _CommunityMembersPageState();
+}
+
+class _CommunityMembersPageState extends State<CommunityMembersPage> {
+  List<dynamic> members = [];
+  bool loading = true;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await widget.api.communityMembers(widget.communityId);
+      if (mounted)
+        setState(() {
+          members = result;
+          loading = false;
+        });
+    } on AuthException catch (e) {
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Miembros (${members.length})')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              emptyMessage: '',
+              onRetry: refresh,
+            ),
+          if (!loading && error == null && members.isEmpty)
+            const ListTile(title: Text('Todavía no hay miembros.')),
+          for (final item in members)
+            if (item is Map<String, dynamic>)
+              ListTile(
+                leading: CircleAvatar(
+                  child: Text(
+                    ((item['alias'] as String?) ??
+                            (item['display_name'] as String? ?? 'A'))
+                        .characters
+                        .first
+                        .toUpperCase(),
+                  ),
+                ),
+                title: Text(
+                  item['alias'] as String? ??
+                      item['display_name'] as String? ??
+                      'Miembro',
+                ),
+                subtitle: Text(item['role'] == 'leader' ? 'Líder' : 'Miembro'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  aminoRoute(
+                    '/communities/profile',
+                    CommunityProfilePage(
+                      api: widget.api,
+                      communityId: widget.communityId,
+                      accountId: item['account_id'] as String,
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
 }
 
 class CommunityProfilePage extends StatefulWidget {
