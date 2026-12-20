@@ -2200,8 +2200,13 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
   List<dynamic> members = [];
   final search = TextEditingController();
   String appliedQuery = '';
+  bool leadersOnly = false;
   bool loading = true;
   String? error;
+  Iterable<dynamic> get visibleMembers => members.where(
+    (item) => item is Map<String, dynamic> &&
+        (!leadersOnly || item['role'] == 'leader'),
+  );
   @override
   void initState() {
     super.initState();
@@ -2438,6 +2443,19 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.medium),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                avatar: const Icon(Icons.admin_panel_settings_outlined),
+                label: const Text('Solo líderes'),
+                selected: leadersOnly,
+                onSelected: (selected) =>
+                    setState(() => leadersOnly = selected),
+              ),
+            ),
+          ),
           if (loading) const LinearProgressIndicator(),
           if (error != null)
             AsyncStateBanner(
@@ -2447,9 +2465,15 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
               emptyMessage: '',
               onRetry: refresh,
             ),
-          if (!loading && error == null && members.isEmpty)
-            const ListTile(title: Text('Todavía no hay miembros.')),
-          for (final item in members)
+          if (!loading && error == null && visibleMembers.isEmpty)
+            ListTile(
+              title: Text(
+                leadersOnly
+                    ? 'No hay líderes que coincidan con esta búsqueda.'
+                    : 'Todavía no hay miembros.',
+              ),
+            ),
+          for (final item in visibleMembers)
             if (item is Map<String, dynamic>)
               ListTile(
                 leading: CircleAvatar(
