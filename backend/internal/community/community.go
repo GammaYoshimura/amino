@@ -59,6 +59,7 @@ type leaveInput struct { CommunityID string `json:"community_id"` }
 type communitySettingsInput struct { Description string `json:"description"`; Rules string `json:"rules"`; AccentColor string `json:"accent_color"` }
 type communityLeaderInput struct { AccountID string `json:"account_id"` }
 type communityFeedbackInput struct { Category string `json:"category"`; Body string `json:"body"` }
+type communityFeedbackTriageInput struct { Status string `json:"status"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -143,6 +144,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("DELETE /v1/communities/{id}/leaders/{account_id}", authed(http.HandlerFunc(s.removeLeader)))
 	m.Handle("POST /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.submitFeedback)))
 	m.Handle("GET /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.listFeedback)))
+	m.Handle("PATCH /v1/communities/{id}/feedback/{feedback_id}", authed(http.HandlerFunc(s.updateFeedbackStatus)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -299,14 +301,30 @@ func (s *Service) listFeedback(w http.ResponseWriter,r *http.Request) {
 	viewerID:=auth.Current(r).ID
 	var allowed bool
 	if err:=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,viewerID).Scan(&allowed); err!=nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
-	rows,err:=s.DB.Query(ctx,"SELECT f.id,f.category,f.body,f.created_at,f.account_id,a.display_name FROM community_feedback f JOIN accounts a ON a.id=f.account_id WHERE f.community_id=$1::uuid ORDER BY f.created_at DESC,f.id DESC LIMIT 100",communityID)
+	rows,err:=s.DB.Query(ctx,"SELECT f.id,f.category,f.body,f.created_at,f.account_id,a.display_name,f.status,f.reviewed_at,reviewer.display_name FROM community_feedback f JOIN accounts a ON a.id=f.account_id LEFT JOIN accounts reviewer ON reviewer.id=f.reviewed_by WHERE f.community_id=$1::uuid ORDER BY f.created_at DESC,f.id DESC LIMIT 100",communityID)
 	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
 	defer rows.Close()
-	type feedback struct { ID string `json:"id"`; Category string `json:"category"`; Body string `json:"body"`; CreatedAt time.Time `json:"created_at"`; AccountID string `json:"account_id"`; DisplayName string `json:"display_name"` }
+	type feedback struct { ID string `json:"id"`; Category string `json:"category"`; Body string `json:"body"`; CreatedAt time.Time `json:"created_at"`; AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Status string `json:"status"`; ReviewedAt *time.Time `json:"reviewed_at"`; ReviewerName *string `json:"reviewer_name"` }
 	result:=make([]feedback,0)
-	for rows.Next() { var item feedback; if rows.Scan(&item.ID,&item.Category,&item.Body,&item.CreatedAt,&item.AccountID,&item.DisplayName)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
+	for rows.Next() { var item feedback; if rows.Scan(&item.ID,&item.Category,&item.Body,&item.CreatedAt,&item.AccountID,&item.DisplayName,&item.Status,&item.ReviewedAt,&item.ReviewerName)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
 	if rows.Err()!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
 	out(w,result)
+}
+
+func (s *Service) updateFeedbackStatus(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	feedbackID := strings.ToLower(strings.TrimSpace(r.PathValue("feedback_id")))
+	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(feedbackID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	var input communityFeedbackTriageInput
+	if !decode(w,r,&input) { return }
+	input.Status = strings.ToLower(strings.TrimSpace(input.Status))
+	if !map[string]bool{"new":true,"reviewed":true,"resolved":true}[input.Status] { http.Error(w,"invalid request",http.StatusBadRequest); return }
+	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	var id string
+	viewerID:=auth.Current(r).ID
+	err:=s.DB.QueryRow(ctx,"UPDATE community_feedback SET status=$4,reviewed_by=CASE WHEN $4='new' THEN NULL ELSE $3::uuid END,reviewed_at=CASE WHEN $4='new' THEN NULL ELSE now() END WHERE id=$1::uuid AND community_id=$2::uuid AND EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=community_feedback.community_id AND m.account_id=$3::uuid AND (m.role='leader' OR c.owner_id=$3::uuid)) RETURNING id",feedbackID,communityID,viewerID,input.Status).Scan(&id)
+	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
