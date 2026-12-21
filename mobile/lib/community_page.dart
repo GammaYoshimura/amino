@@ -2793,6 +2793,7 @@ class CommunityFeedbackInboxPage extends StatefulWidget {
 class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage> {
   List<dynamic> entries = [];
   bool loading = true;
+  bool updating = false;
   String? error;
 
   @override
@@ -2808,6 +2809,40 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
       if (mounted) setState(() { entries = result; loading = false; });
     } on AuthException catch (e) {
       if (mounted) setState(() { error = e.message; loading = false; });
+    }
+  }
+
+  String statusLabel(String status) => switch (status) {
+    'reviewed' => 'Revisado',
+    'resolved' => 'Resuelto',
+    _ => 'Nuevo',
+  };
+
+  Future<void> updateStatus(String id, String status) async {
+    setState(() => updating = true);
+    try {
+      await widget.api.updateCommunityFeedbackStatus(
+        widget.communityId,
+        id,
+        status,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Feedback marcado como ${statusLabel(status).toLowerCase()}.',
+          ),
+        ),
+      );
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo actualizar: ${e.message}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => updating = false);
     }
   }
 
@@ -2833,13 +2868,45 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
             if (entry is Map<String, dynamic>)
               ListTile(
                 leading: const Icon(Icons.feedback_outlined),
-                title: Text(
-                  '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug' ? 'Problema' : entry['category'] == 'idea' ? 'Idea' : 'Otro'}',
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug' ? 'Problema' : entry['category'] == 'idea' ? 'Idea' : 'Otro'}',
+                    ),
+                    const SizedBox(height: Spacing.small),
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        statusLabel(entry['status'] as String? ?? 'new'),
+                      ),
+                    ),
+                  ],
                 ),
                 subtitle: Text(
                   '${entry['body'] as String? ?? ''}\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
                 ),
                 isThreeLine: true,
+                trailing: PopupMenuButton<String>(
+                  tooltip: 'Actualizar estado',
+                  onSelected: updating
+                      ? null
+                      : (status) => updateStatus(
+                          entry['id'] as String,
+                          status,
+                        ),
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'new', child: Text('Marcar nuevo')),
+                    PopupMenuItem(
+                      value: 'reviewed',
+                      child: Text('Marcar revisado'),
+                    ),
+                    PopupMenuItem(
+                      value: 'resolved',
+                      child: Text('Marcar resuelto'),
+                    ),
+                  ],
+                ),
               ),
         ],
       ),
