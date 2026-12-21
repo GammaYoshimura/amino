@@ -145,6 +145,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("POST /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.submitFeedback)))
 	m.Handle("GET /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.listFeedback)))
 	m.Handle("PATCH /v1/communities/{id}/feedback/{feedback_id}", authed(http.HandlerFunc(s.updateFeedbackStatus)))
+	m.Handle("GET /v1/communities/{id}/feedback/mine", authed(http.HandlerFunc(s.myFeedback)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -325,6 +326,21 @@ func (s *Service) updateFeedbackStatus(w http.ResponseWriter,r *http.Request) {
 	err:=s.DB.QueryRow(ctx,"UPDATE community_feedback SET status=$4,reviewed_by=CASE WHEN $4='new' THEN NULL ELSE $3::uuid END,reviewed_at=CASE WHEN $4='new' THEN NULL ELSE now() END WHERE id=$1::uuid AND community_id=$2::uuid AND EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=community_feedback.community_id AND m.account_id=$3::uuid AND (m.role='leader' OR c.owner_id=$3::uuid)) RETURNING id",feedbackID,communityID,viewerID,input.Status).Scan(&id)
 	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) myFeedback(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	accountID:=auth.Current(r).ID
+	rows,err:=s.DB.Query(ctx,"SELECT f.id,f.category,f.body,f.created_at,f.status,f.reviewed_at,reviewer.display_name FROM community_feedback f JOIN memberships m ON m.community_id=f.community_id AND m.account_id=$2::uuid LEFT JOIN accounts reviewer ON reviewer.id=f.reviewed_by WHERE f.community_id=$1::uuid AND f.account_id=$2::uuid ORDER BY f.created_at DESC,f.id DESC LIMIT 50",communityID,accountID)
+	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	defer rows.Close()
+	type feedback struct { ID string `json:"id"`; Category string `json:"category"`; Body string `json:"body"`; CreatedAt time.Time `json:"created_at"`; Status string `json:"status"`; ReviewedAt *time.Time `json:"reviewed_at"`; ReviewerName *string `json:"reviewer_name"` }
+	result:=make([]feedback,0)
+	for rows.Next() { var item feedback; if rows.Scan(&item.ID,&item.Category,&item.Body,&item.CreatedAt,&item.Status,&item.ReviewedAt,&item.ReviewerName)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
+	if rows.Err()!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,result)
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
