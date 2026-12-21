@@ -195,6 +195,17 @@ class AuthApi {
   Future<List<dynamic>> communityFeedback(String communityId) async =>
       (await _send('/v1/communities/$communityId/feedback')) as List<dynamic>;
 
+  Future<void> updateCommunityFeedbackStatus(
+    String communityId,
+    String feedbackId,
+    String status,
+  ) async =>
+      _send(
+        '/v1/communities/$communityId/feedback/$feedbackId',
+        method: 'PATCH',
+        body: {'status': status},
+      );
+
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
 
