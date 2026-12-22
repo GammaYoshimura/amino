@@ -1,6 +1,6 @@
 # Amino · Roadmap de desarrollo
 
-**2.270 micromilestones en siete olas** · 186 recorridos funcionales · El estado vigente está en [seguimiento.csv](seguimiento.csv).
+**2.274 micromilestones en siete olas** · 186 recorridos funcionales · El estado vigente está en [seguimiento.csv](seguimiento.csv).
 
 Lee la [política de seguridad obligatoria](../SECURITY.md) antes de empezar. Cada ID incluye su control mínimo y requiere evidencia. Los 24 ID SEC añaden controles específicos y revisiones de cierre.
 
@@ -20,7 +20,7 @@ La estrategia es **communities first**: prioriza identidad y personalización de
 | 3 | [Identidad y comunidades](ola-3.md) | 549–1499 | 951 | 2290 |
 | 4 | [Retención y gamificación](ola-4.md) | 1500–2040 | 541 | 1310 |
 | 5 | [Multimedia y economía opcional](ola-5.md) | 2041–2231 | 191 | 470 |
-| 6 | [Corte beta communities first](ola-6.md) | 2232–2270 | 39 | 136 |
+| 6 | [Corte beta communities first](ola-6.md) | 2232–2274 | 43 | 148 |
 
 ## Registro de avance obligatorio
 

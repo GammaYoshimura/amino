@@ -43,5 +43,9 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2268 | B171 | Filtrar inbox y mostrar recuentos por estado | Implementado |
 | 2269 | B172 | Filtrar feedback por categoría | Implementado |
 | 2270 | B173 | Contar feedback por categoría | Implementado |
+| 2271 | B174 | Añadir filtro de categoría al cliente | Implementado |
+| 2272 | B175 | Filtrar inbox por categoría y estado | Implementado |
+| 2273 | B176 | Añadir detalles a los eventos de moderación | Implementado |
+| 2274 | B177 | Auditar cambios de estado del feedback | Implementado |
 
 Siguientes prioridades: portada/imagen de comunidad, filtros adicionales del directorio y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.

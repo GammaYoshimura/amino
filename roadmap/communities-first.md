@@ -16,4 +16,4 @@ Al terminar un micromilestone, escoger el siguiente pendiente que desbloquee uno
 
 ## Estado de partida
 
-La APK 44 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. El directorio busca y filtra miembros; la gestión incluye liderazgo, propiedad y auditoría. El feedback se filtra por estado en el inbox, y cada autor ve el estado de sus propios envíos. El backend también filtra y cuenta por categoría. La siguiente mejora es mostrar esos filtros y recuentos por categoría en Flutter.
+La APK 45 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. El inbox de líderes filtra feedback por estado y categoría con recuentos; cada autor ve el estado de sus envíos. Los cambios de triage quedan auditados con estado anterior y nuevo.
