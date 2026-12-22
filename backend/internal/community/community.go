@@ -147,6 +147,8 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("DELETE /v1/communities/{id}/leaders/{account_id}", authed(http.HandlerFunc(s.removeLeader)))
 	m.Handle("POST /v1/communities/{id}/invites", authed(http.HandlerFunc(s.createInvite)))
 	m.Handle("POST /v1/communities/{id}/invites/{invite_id}/revoke", authed(http.HandlerFunc(s.revokeInvite)))
+	m.Handle("GET /v1/invites/{token}", authed(http.HandlerFunc(s.previewInvite)))
+	m.Handle("POST /v1/invites/{token}/accept", authed(http.HandlerFunc(s.acceptInvite)))
 	m.Handle("POST /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.submitFeedback)))
 	m.Handle("GET /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.listFeedback)))
 	m.Handle("PATCH /v1/communities/{id}/feedback/{feedback_id}", authed(http.HandlerFunc(s.updateFeedbackStatus)))
@@ -403,6 +405,49 @@ func (s *Service) revokeInvite(w http.ResponseWriter,r *http.Request) {
 	err:=s.DB.QueryRow(ctx,"UPDATE community_invites i SET revoked_at=now() FROM communities c WHERE i.id=$1::uuid AND i.community_id=$2::uuid AND c.id=i.community_id AND i.revoked_at IS NULL AND (c.owner_id=$3::uuid OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=c.id AND m.account_id=$3::uuid AND m.role='leader')) RETURNING i.id",inviteID,communityID,accountID).Scan(&id)
 	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func inviteTokenHash(value string) ([]byte,bool) {
+	raw,err:=base64.RawURLEncoding.DecodeString(value)
+	if err!=nil || len(raw)!=32 { return nil,false }
+	hash:=sha256.Sum256(raw)
+	return hash[:],true
+}
+
+func (s *Service) previewInvite(w http.ResponseWriter,r *http.Request) {
+	tokenHash,ok:=inviteTokenHash(strings.TrimSpace(r.PathValue("token")))
+	if !ok { http.Error(w,"invite unavailable",http.StatusNotFound); return }
+	ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	var id,name,slug,visibility,description,accentColor string
+	var expiresAt time.Time
+	var maxUses,usedCount int
+	err:=s.DB.QueryRow(ctx,"SELECT c.id,c.name,c.slug,c.visibility,c.description,c.accent_color,i.expires_at,i.max_uses,i.used_count FROM community_invites i JOIN communities c ON c.id=i.community_id WHERE i.token_hash=$1 AND i.revoked_at IS NULL AND i.expires_at>now() AND i.used_count<i.max_uses",tokenHash).Scan(&id,&name,&slug,&visibility,&description,&accentColor,&expiresAt,&maxUses,&usedCount)
+	if err!=nil { http.Error(w,"invite unavailable",http.StatusNotFound); return }
+	out(w,map[string]any{"community_id":id,"name":name,"slug":slug,"visibility":visibility,"description":description,"accent_color":accentColor,"expires_at":expiresAt,"uses_left":maxUses-usedCount})
+}
+
+func (s *Service) acceptInvite(w http.ResponseWriter,r *http.Request) {
+	tokenHash,ok:=inviteTokenHash(strings.TrimSpace(r.PathValue("token")))
+	if !ok { http.Error(w,"invite unavailable",http.StatusNotFound); return }
+	ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	tx,err:=s.DB.Begin(ctx)
+	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	defer tx.Rollback(ctx)
+	var inviteID,communityID string
+	var maxUses,usedCount int
+	var expiresAt time.Time
+	var revokedAt *time.Time
+	err=tx.QueryRow(ctx,"SELECT id,community_id,max_uses,used_count,expires_at,revoked_at FROM community_invites WHERE token_hash=$1 FOR UPDATE",tokenHash).Scan(&inviteID,&communityID,&maxUses,&usedCount,&expiresAt,&revokedAt)
+	if err!=nil || revokedAt!=nil || !expiresAt.After(time.Now()) || usedCount>=maxUses { http.Error(w,"invite unavailable",http.StatusNotFound); return }
+	accountID:=auth.Current(r).ID
+	var alreadyMember bool
+	if err=tx.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)",communityID,accountID).Scan(&alreadyMember); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	if !alreadyMember {
+		if _,err=tx.Exec(ctx,"INSERT INTO memberships(community_id,account_id,role) VALUES($1::uuid,$2::uuid,'member')",communityID,accountID); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+		if _,err=tx.Exec(ctx,"UPDATE community_invites SET used_count=used_count+1 WHERE id=$1::uuid",inviteID); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	}
+	if err=tx.Commit(ctx); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,map[string]string{"community_id":communityID,"status":"active"})
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
