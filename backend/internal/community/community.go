@@ -298,11 +298,13 @@ func (s *Service) submitFeedback(w http.ResponseWriter,r *http.Request) {
 func (s *Service) listFeedback(w http.ResponseWriter,r *http.Request) {
 	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
 	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	statusFilter:=strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
+	if statusFilter!="" && !map[string]bool{"new":true,"reviewed":true,"resolved":true}[statusFilter] { http.Error(w,"invalid request",http.StatusBadRequest); return }
 	ctx,cancel := context.WithTimeout(r.Context(),4*time.Second); defer cancel()
 	viewerID:=auth.Current(r).ID
 	var allowed bool
 	if err:=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,viewerID).Scan(&allowed); err!=nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
-	rows,err:=s.DB.Query(ctx,"SELECT f.id,f.category,f.body,f.created_at,f.account_id,a.display_name,f.status,f.reviewed_at,reviewer.display_name FROM community_feedback f JOIN accounts a ON a.id=f.account_id LEFT JOIN accounts reviewer ON reviewer.id=f.reviewed_by WHERE f.community_id=$1::uuid ORDER BY f.created_at DESC,f.id DESC LIMIT 100",communityID)
+	rows,err:=s.DB.Query(ctx,"SELECT f.id,f.category,f.body,f.created_at,f.account_id,a.display_name,f.status,f.reviewed_at,reviewer.display_name FROM community_feedback f JOIN accounts a ON a.id=f.account_id LEFT JOIN accounts reviewer ON reviewer.id=f.reviewed_by WHERE f.community_id=$1::uuid AND ($2='' OR f.status=$2) ORDER BY f.created_at DESC,f.id DESC LIMIT 100",communityID,statusFilter)
 	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
 	defer rows.Close()
 	type feedback struct { ID string `json:"id"`; Category string `json:"category"`; Body string `json:"body"`; CreatedAt time.Time `json:"created_at"`; AccountID string `json:"account_id"`; DisplayName string `json:"display_name"`; Status string `json:"status"`; ReviewedAt *time.Time `json:"reviewed_at"`; ReviewerName *string `json:"reviewer_name"` }
