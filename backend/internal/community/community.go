@@ -146,6 +146,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("GET /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.listFeedback)))
 	m.Handle("PATCH /v1/communities/{id}/feedback/{feedback_id}", authed(http.HandlerFunc(s.updateFeedbackStatus)))
 	m.Handle("GET /v1/communities/{id}/feedback/mine", authed(http.HandlerFunc(s.myFeedback)))
+	m.Handle("GET /v1/communities/{id}/feedback/counts", authed(http.HandlerFunc(s.feedbackCounts)))
 }
 
 func (s *Service) members(w http.ResponseWriter, r *http.Request) {
@@ -343,6 +344,18 @@ func (s *Service) myFeedback(w http.ResponseWriter,r *http.Request) {
 	for rows.Next() { var item feedback; if rows.Scan(&item.ID,&item.Category,&item.Body,&item.CreatedAt,&item.Status,&item.ReviewedAt,&item.ReviewerName)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
 	if rows.Err()!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
 	out(w,result)
+}
+
+func (s *Service) feedbackCounts(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel := context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	viewerID:=auth.Current(r).ID
+	var allowed bool
+	if err:=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,viewerID).Scan(&allowed); err!=nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
+	var newCount,reviewedCount,resolvedCount int
+	if err:=s.DB.QueryRow(ctx,"SELECT count(*) FILTER(WHERE status='new'),count(*) FILTER(WHERE status='reviewed'),count(*) FILTER(WHERE status='resolved') FROM community_feedback WHERE community_id=$1::uuid",communityID).Scan(&newCount,&reviewedCount,&resolvedCount); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,map[string]int{"new":newCount,"reviewed":reviewedCount,"resolved":resolvedCount,"total":newCount+reviewedCount+resolvedCount})
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
