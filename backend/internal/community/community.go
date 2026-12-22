@@ -326,10 +326,19 @@ func (s *Service) updateFeedbackStatus(w http.ResponseWriter,r *http.Request) {
 	input.Status = strings.ToLower(strings.TrimSpace(input.Status))
 	if !map[string]bool{"new":true,"reviewed":true,"resolved":true}[input.Status] { http.Error(w,"invalid request",http.StatusBadRequest); return }
 	ctx,cancel := context.WithTimeout(r.Context(),5*time.Second); defer cancel()
-	var id string
 	viewerID:=auth.Current(r).ID
-	err:=s.DB.QueryRow(ctx,"UPDATE community_feedback SET status=$4,reviewed_by=CASE WHEN $4='new' THEN NULL ELSE $3::uuid END,reviewed_at=CASE WHEN $4='new' THEN NULL ELSE now() END WHERE id=$1::uuid AND community_id=$2::uuid AND EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=community_feedback.community_id AND m.account_id=$3::uuid AND (m.role='leader' OR c.owner_id=$3::uuid)) RETURNING id",feedbackID,communityID,viewerID,input.Status).Scan(&id)
+	tx,err:=s.DB.Begin(ctx)
+	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	defer tx.Rollback(ctx)
+	var targetID,oldStatus string
+	err=tx.QueryRow(ctx,"SELECT f.account_id,f.status FROM community_feedback f WHERE f.id=$1::uuid AND f.community_id=$2::uuid AND EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=f.community_id AND m.account_id=$3::uuid AND (m.role='leader' OR c.owner_id=$3::uuid)) FOR UPDATE",feedbackID,communityID,viewerID).Scan(&targetID,&oldStatus)
 	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	if oldStatus!=input.Status {
+		_,err=tx.Exec(ctx,"UPDATE community_feedback SET status=$3,reviewed_by=CASE WHEN $3='new' THEN NULL ELSE $4::uuid END,reviewed_at=CASE WHEN $3='new' THEN NULL ELSE now() END WHERE id=$1::uuid AND community_id=$2::uuid",feedbackID,communityID,input.Status,viewerID)
+		if err==nil { _,err=tx.Exec(ctx,"INSERT INTO community_moderation_events(community_id,actor_id,target_id,action,details) VALUES($1::uuid,$2::uuid,$3::uuid,'feedback_status_changed',jsonb_build_object('from',$4::text,'to',$5::text))",communityID,viewerID,targetID,oldStatus,input.Status) }
+		if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	}
+	if err=tx.Commit(ctx); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
