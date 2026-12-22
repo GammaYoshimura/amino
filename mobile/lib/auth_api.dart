@@ -302,6 +302,37 @@ class AuthApi {
         method: 'DELETE',
       );
 
+  Future<List<dynamic>> communityInvites(String communityId) async =>
+      (await _send('/v1/communities/$communityId/invites')) as List<dynamic>;
+
+  Future<Map<String, dynamic>> createCommunityInvite(
+    String communityId, {
+    int maxUses = 50,
+    int expiresInDays = 30,
+  }) async =>
+      (await _send(
+            '/v1/communities/$communityId/invites',
+            method: 'POST',
+            body: {
+              'max_uses': maxUses,
+              'expires_in_days': expiresInDays,
+            },
+          ))
+          as Map<String, dynamic>;
+
+  Future<void> revokeCommunityInvite(String communityId, String inviteId) async =>
+      _send(
+        '/v1/communities/$communityId/invites/$inviteId/revoke',
+        method: 'POST',
+      );
+
+  Future<Map<String, dynamic>> previewCommunityInvite(String token) async =>
+      (await _send('/v1/invites/$token')) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> acceptCommunityInvite(String token) async =>
+      (await _send('/v1/invites/$token/accept', method: 'POST'))
+          as Map<String, dynamic>;
+
   Future<void> updateCommunitySettings(
     String id, {
     required String description,
