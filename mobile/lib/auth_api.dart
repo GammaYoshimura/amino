@@ -195,11 +195,18 @@ class AuthApi {
   Future<List<dynamic>> communityFeedback(
     String communityId, {
     String status = '',
-  }) async =>
-      (await _send(
-            '/v1/communities/$communityId/feedback${status.isEmpty ? '' : '?status=${Uri.encodeQueryComponent(status)}'}',
-          ))
-          as List<dynamic>;
+    String category = '',
+  }) async {
+    final query = <String, String>{
+      if (status.isNotEmpty) 'status': status,
+      if (category.isNotEmpty) 'category': category,
+    };
+    final uri = Uri(
+      path: '/v1/communities/$communityId/feedback',
+      queryParameters: query.isEmpty ? null : query,
+    );
+    return (await _send(uri.toString())) as List<dynamic>;
+  }
 
   Future<Map<String, dynamic>> communityFeedbackCounts(
     String communityId,
