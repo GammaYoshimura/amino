@@ -2807,6 +2807,8 @@ class CommunityFeedbackInboxPage extends StatefulWidget {
 
 class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage> {
   List<dynamic> entries = [];
+  Map<String, dynamic> counts = {};
+  String statusFilter = '';
   bool loading = true;
   bool updating = false;
   String? error;
@@ -2820,8 +2822,20 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
   Future<void> refresh() async {
     setState(() { loading = true; error = null; });
     try {
-      final result = await widget.api.communityFeedback(widget.communityId);
-      if (mounted) setState(() { entries = result; loading = false; });
+      final result = await Future.wait([
+        widget.api.communityFeedback(
+          widget.communityId,
+          status: statusFilter,
+        ),
+        widget.api.communityFeedbackCounts(widget.communityId),
+      ]);
+      if (mounted) {
+        setState(() {
+          entries = result[0] as List<dynamic>;
+          counts = result[1] as Map<String, dynamic>;
+          loading = false;
+        });
+      }
     } on AuthException catch (e) {
       if (mounted) setState(() { error = e.message; loading = false; });
     }
@@ -2832,6 +2846,11 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
     'resolved' => 'Resuelto',
     _ => 'Nuevo',
   };
+
+  void selectStatus(String status) {
+    setState(() => statusFilter = status);
+    refresh();
+  }
 
   Future<void> updateStatus(String id, String status) async {
     setState(() => updating = true);
@@ -2863,7 +2882,15 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Feedback recibido (${entries.length})')),
+    appBar: AppBar(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Feedback recibido'),
+          Text('${counts['new'] ?? 0} nuevos', style: Theme.of(context).textTheme.labelSmall),
+        ],
+      ),
+    ),
     body: RefreshIndicator(
       onRefresh: refresh,
       child: ListView(
@@ -2877,6 +2904,34 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
               emptyMessage: '',
               onRetry: refresh,
             ),
+          Padding(
+            padding: const EdgeInsets.all(Spacing.medium),
+            child: Wrap(
+              spacing: Spacing.small,
+              children: [
+                ChoiceChip(
+                  label: Text('Todos (${counts['total'] ?? 0})'),
+                  selected: statusFilter.isEmpty,
+                  onSelected: (_) => selectStatus(''),
+                ),
+                ChoiceChip(
+                  label: Text('Nuevos (${counts['new'] ?? 0})'),
+                  selected: statusFilter == 'new',
+                  onSelected: (_) => selectStatus('new'),
+                ),
+                ChoiceChip(
+                  label: Text('Revisados (${counts['reviewed'] ?? 0})'),
+                  selected: statusFilter == 'reviewed',
+                  onSelected: (_) => selectStatus('reviewed'),
+                ),
+                ChoiceChip(
+                  label: Text('Resueltos (${counts['resolved'] ?? 0})'),
+                  selected: statusFilter == 'resolved',
+                  onSelected: (_) => selectStatus('resolved'),
+                ),
+              ],
+            ),
+          ),
           if (!loading && error == null && entries.isEmpty)
             const ListTile(title: Text('Todavía no se ha enviado feedback.')),
           for (final entry in entries)
