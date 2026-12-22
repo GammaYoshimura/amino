@@ -30,5 +30,18 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2255 | B157 | Recibir y limitar feedback comunitario | Implementado |
 | 2256 | B158 | Añadir cliente de feedback comunitario | Implementado |
 | 2257 | B159 | Enviar y revisar feedback desde la comunidad | Implementado |
+| 2258 | B160 | Añadir estados de triage al feedback | Implementado |
+| 2259 | B161 | Permitir a líderes actualizar estado de feedback | Implementado |
+| 2260 | B162 | Conectar cliente de triage de feedback | Implementado |
+| 2261 | B163 | Clasificar feedback desde el inbox | Implementado |
+| 2262 | B164 | Devolver al autor el estado de su feedback | Implementado |
+| 2263 | B165 | Añadir historial propio de feedback al cliente | Implementado |
+| 2264 | B166 | Mostrar al autor el estado del feedback | Implementado |
+| 2265 | B167 | Filtrar inbox de feedback por estado | Implementado |
+| 2266 | B168 | Contar feedback por estado | Implementado |
+| 2267 | B170 | Añadir cliente de filtros y conteos de feedback | Implementado |
+| 2268 | B171 | Filtrar inbox y mostrar recuentos por estado | Implementado |
+| 2269 | B172 | Filtrar feedback por categoría | Implementado |
+| 2270 | B173 | Contar feedback por categoría | Implementado |
 
 Siguientes prioridades: portada/imagen de comunidad, filtros adicionales del directorio y feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.

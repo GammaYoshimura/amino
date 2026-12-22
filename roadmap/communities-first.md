@@ -16,4 +16,4 @@ Al terminar un micromilestone, escoger el siguiente pendiente que desbloquee uno
 
 ## Estado de partida
 
-La APK 41 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. La personalización incluye descripción, reglas y color; el directorio abre perfiles, busca por nombre público o alias, filtra líderes y permite nombrar líderes, ajustar sus roles, retirar miembros normales y transferir la propiedad. Los líderes revisan el historial de gestión y reciben feedback enviado desde la comunidad. Las siguientes prioridades de producto son portada/imagen y filtros adicionales del directorio.
+La APK 44 permite crear/unirse a comunidades, publicar, comentar y responder, reaccionar con likes, participar en chats y usar rachas. El directorio busca y filtra miembros; la gestión incluye liderazgo, propiedad y auditoría. El feedback se filtra por estado en el inbox, y cada autor ve el estado de sus propios envíos. El backend también filtra y cuenta por categoría. La siguiente mejora es mostrar esos filtros y recuentos por categoría en Flutter.
