@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -16,13 +19,66 @@ class AminoApp extends StatefulWidget {
 
 class _AminoAppState extends State<AminoApp> {
   final api = AuthApi(const FlutterSecureStorage());
+  final navigatorKey = GlobalKey<NavigatorState>();
   Map<String, dynamic>? identity;
   bool loading = true;
+  late final AppLinks appLinks;
+  StreamSubscription<Uri>? inviteSubscription;
+  String? pendingInviteToken;
+  bool openingInvite = false;
 
   @override
   void initState() {
     super.initState();
+    appLinks = AppLinks();
+    inviteSubscription = appLinks.uriLinkStream.listen(
+      handleIncomingLink,
+      onError: (_) {},
+    );
+    appLinks.getInitialLink().then((uri) {
+      if (uri != null) handleIncomingLink(uri);
+    }).catchError((_) {});
     restore();
+  }
+
+  @override
+  void dispose() {
+    inviteSubscription?.cancel();
+    super.dispose();
+  }
+
+  void handleIncomingLink(Uri uri) {
+    if (uri.scheme != 'amino' ||
+        uri.host != 'invite' ||
+        uri.pathSegments.length != 1) {
+      return;
+    }
+    final token = uri.pathSegments.single;
+    if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(token)) return;
+    pendingInviteToken = token;
+    openPendingInvite();
+  }
+
+  void openPendingInvite() {
+    if (identity == null || pendingInviteToken == null || openingInvite) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = navigatorKey.currentState;
+      final token = pendingInviteToken;
+      if (navigator == null || token == null || identity == null || openingInvite) {
+        return;
+      }
+      openingInvite = true;
+      navigator
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => InviteAcceptancePage(api: api, token: token),
+            ),
+          )
+          .whenComplete(() {
+            openingInvite = false;
+            if (pendingInviteToken == token) pendingInviteToken = null;
+          });
+    });
   }
 
   Future<void> restore() async {
@@ -33,6 +89,7 @@ class _AminoAppState extends State<AminoApp> {
           identity = result;
           loading = false;
         });
+        openPendingInvite();
       }
     } on AuthSessionExpired {
       await api.logout();
@@ -52,11 +109,14 @@ class _AminoAppState extends State<AminoApp> {
     }
   }
 
-  void onAuthenticated(Map<String, dynamic> value) =>
-      setState(() => identity = value);
+  void onAuthenticated(Map<String, dynamic> value) {
+    setState(() => identity = value);
+    openPendingInvite();
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: navigatorKey,
     title: 'Amino',
     debugShowCheckedModeBanner: false,
     theme: aminoTheme(Brightness.light),
