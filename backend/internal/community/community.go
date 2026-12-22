@@ -355,9 +355,9 @@ func (s *Service) feedbackCounts(w http.ResponseWriter,r *http.Request) {
 	viewerID:=auth.Current(r).ID
 	var allowed bool
 	if err:=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,viewerID).Scan(&allowed); err!=nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
-	var newCount,reviewedCount,resolvedCount int
-	if err:=s.DB.QueryRow(ctx,"SELECT count(*) FILTER(WHERE status='new'),count(*) FILTER(WHERE status='reviewed'),count(*) FILTER(WHERE status='resolved') FROM community_feedback WHERE community_id=$1::uuid",communityID).Scan(&newCount,&reviewedCount,&resolvedCount); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
-	out(w,map[string]int{"new":newCount,"reviewed":reviewedCount,"resolved":resolvedCount,"total":newCount+reviewedCount+resolvedCount})
+	var newCount,reviewedCount,resolvedCount,bugCount,ideaCount,otherCount int
+	if err:=s.DB.QueryRow(ctx,"SELECT count(*) FILTER(WHERE status='new'),count(*) FILTER(WHERE status='reviewed'),count(*) FILTER(WHERE status='resolved'),count(*) FILTER(WHERE category='bug'),count(*) FILTER(WHERE category='idea'),count(*) FILTER(WHERE category='other') FROM community_feedback WHERE community_id=$1::uuid",communityID).Scan(&newCount,&reviewedCount,&resolvedCount,&bugCount,&ideaCount,&otherCount); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,map[string]int{"new":newCount,"reviewed":reviewedCount,"resolved":resolvedCount,"bug":bugCount,"idea":ideaCount,"other":otherCount,"total":newCount+reviewedCount+resolvedCount})
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
