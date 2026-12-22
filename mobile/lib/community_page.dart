@@ -2771,6 +2771,21 @@ class _CommunityFeedbackPageState extends State<CommunityFeedbackPage> {
         ),
         const SizedBox(height: Spacing.small),
         const Text('Puedes enviar hasta 5 comentarios por hora.'),
+        const SizedBox(height: Spacing.medium),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            aminoRoute(
+              '/communities/feedback/mine',
+              MyCommunityFeedbackPage(
+                api: widget.api,
+                communityId: widget.communityId,
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.manage_search_outlined),
+          label: const Text('Mis comentarios'),
+        ),
       ],
     ),
   );
@@ -2907,6 +2922,83 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
                     ),
                   ],
                 ),
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+class MyCommunityFeedbackPage extends StatefulWidget {
+  const MyCommunityFeedbackPage({
+    super.key,
+    required this.api,
+    required this.communityId,
+  });
+  final AuthApi api;
+  final String communityId;
+
+  @override
+  State<MyCommunityFeedbackPage> createState() =>
+      _MyCommunityFeedbackPageState();
+}
+
+class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
+  List<dynamic> entries = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final result = await widget.api.myCommunityFeedback(widget.communityId);
+      if (mounted) setState(() { entries = result; loading = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { error = e.message; loading = false; });
+    }
+  }
+
+  String statusLabel(String status) => switch (status) {
+    'reviewed' => 'Revisado',
+    'resolved' => 'Resuelto',
+    _ => 'Nuevo',
+  };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Mis comentarios (${entries.length})')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        children: [
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              emptyMessage: '',
+              onRetry: refresh,
+            ),
+          if (!loading && error == null && entries.isEmpty)
+            const ListTile(title: Text('Todavía no has enviado comentarios.')),
+          for (final entry in entries)
+            if (entry is Map<String, dynamic>)
+              ListTile(
+                leading: const Icon(Icons.feedback_outlined),
+                title: Text(
+                  '${entry['category'] == 'bug' ? 'Problema' : entry['category'] == 'idea' ? 'Idea' : 'Otro'} · ${statusLabel(entry['status'] as String? ?? 'new')}',
+                ),
+                subtitle: Text(
+                  '${entry['body'] as String? ?? ''}\\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}${entry['reviewer_name'] == null ? '' : '\\nRevisado por ${entry['reviewer_name']}'}',
+                ),
+                isThreeLine: true,
               ),
         ],
       ),
