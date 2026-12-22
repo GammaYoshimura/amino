@@ -192,8 +192,20 @@ class AuthApi {
           ))
           as Map<String, dynamic>;
 
-  Future<List<dynamic>> communityFeedback(String communityId) async =>
-      (await _send('/v1/communities/$communityId/feedback')) as List<dynamic>;
+  Future<List<dynamic>> communityFeedback(
+    String communityId, {
+    String status = '',
+  }) async =>
+      (await _send(
+            '/v1/communities/$communityId/feedback${status.isEmpty ? '' : '?status=${Uri.encodeQueryComponent(status)}'}',
+          ))
+          as List<dynamic>;
+
+  Future<Map<String, dynamic>> communityFeedbackCounts(
+    String communityId,
+  ) async =>
+      (await _send('/v1/communities/$communityId/feedback/counts'))
+          as Map<String, dynamic>;
 
   Future<List<dynamic>> myCommunityFeedback(String communityId) async =>
       (await _send('/v1/communities/$communityId/feedback/mine'))
