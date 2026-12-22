@@ -2849,6 +2849,22 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
     _ => 'Nuevo',
   };
 
+  String emptyMessage() {
+    if ((counts['total'] as int? ?? 0) == 0) {
+      return 'Todavía no se ha enviado feedback a esta comunidad.';
+    }
+    final filters = <String>[];
+    if (statusFilter.isNotEmpty) {
+      filters.add('estado ${statusLabel(statusFilter).toLowerCase()}');
+    }
+    if (categoryFilter.isNotEmpty) {
+      filters.add(
+        'categoría ${categoryFilter == 'bug' ? 'problema' : categoryFilter == 'idea' ? 'idea' : 'otro'}',
+      );
+    }
+    return 'No hay feedback con ${filters.join(' y ')}. Prueba otro filtro.';
+  }
+
   void selectStatus(String status) {
     setState(() => statusFilter = status);
     refresh();
@@ -2968,7 +2984,7 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
             ),
           ),
           if (!loading && error == null && entries.isEmpty)
-            const ListTile(title: Text('Todavía no se ha enviado feedback.')),
+            ListTile(title: Text(emptyMessage())),
           for (final entry in entries)
             if (entry is Map<String, dynamic>)
               ListTile(
