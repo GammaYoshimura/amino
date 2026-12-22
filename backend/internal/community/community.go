@@ -147,6 +147,7 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("DELETE /v1/communities/{id}/leaders/{account_id}", authed(http.HandlerFunc(s.removeLeader)))
 	m.Handle("POST /v1/communities/{id}/invites", authed(http.HandlerFunc(s.createInvite)))
 	m.Handle("POST /v1/communities/{id}/invites/{invite_id}/revoke", authed(http.HandlerFunc(s.revokeInvite)))
+	m.Handle("GET /v1/communities/{id}/invites", authed(http.HandlerFunc(s.listInvites)))
 	m.Handle("GET /v1/invites/{token}", authed(http.HandlerFunc(s.previewInvite)))
 	m.Handle("POST /v1/invites/{token}/accept", authed(http.HandlerFunc(s.acceptInvite)))
 	m.Handle("POST /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.submitFeedback)))
@@ -392,7 +393,24 @@ func (s *Service) createInvite(w http.ResponseWriter,r *http.Request) {
 	accountID:=auth.Current(r).ID
 	err:=s.DB.QueryRow(ctx,"INSERT INTO community_invites(community_id,created_by,token_hash,max_uses,expires_at) SELECT c.id,$2::uuid,$3,$4,now()+make_interval(days=>$5) FROM communities c WHERE c.id=$1::uuid AND (c.owner_id=$2::uuid OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=c.id AND m.account_id=$2::uuid AND m.role='leader')) RETURNING id,expires_at",communityID,accountID,tokenHash[:],input.MaxUses,input.ExpiresInDays).Scan(&inviteID,&expiresAt)
 	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
-	out(w,map[string]any{"id":inviteID,"invite_url":"https://amino.albertosolar.me/invite/"+tokenText,"expires_at":expiresAt,"max_uses":input.MaxUses})
+	out(w,map[string]any{"id":inviteID,"invite_url":"amino://invite/"+tokenText,"expires_at":expiresAt,"max_uses":input.MaxUses})
+}
+
+func (s *Service) listInvites(w http.ResponseWriter,r *http.Request) {
+	communityID:=strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel:=context.WithTimeout(r.Context(),4*time.Second); defer cancel()
+	accountID:=auth.Current(r).ID
+	var allowed bool
+	if err:=s.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM memberships m JOIN communities c ON c.id=m.community_id WHERE m.community_id=$1::uuid AND m.account_id=$2::uuid AND (m.role='leader' OR c.owner_id=$2::uuid))",communityID,accountID).Scan(&allowed); err!=nil || !allowed { http.Error(w,"unavailable",http.StatusNotFound); return }
+	rows,err:=s.DB.Query(ctx,"SELECT id,created_at,expires_at,max_uses,used_count,revoked_at FROM community_invites WHERE community_id=$1::uuid ORDER BY created_at DESC,id DESC LIMIT 50",communityID)
+	if err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	defer rows.Close()
+	type invite struct { ID string `json:"id"`; CreatedAt time.Time `json:"created_at"`; ExpiresAt time.Time `json:"expires_at"`; MaxUses int `json:"max_uses"`; UsedCount int `json:"used_count"`; RevokedAt *time.Time `json:"revoked_at"` }
+	result:=make([]invite,0)
+	for rows.Next() { var item invite; if rows.Scan(&item.ID,&item.CreatedAt,&item.ExpiresAt,&item.MaxUses,&item.UsedCount,&item.RevokedAt)!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }; result=append(result,item) }
+	if rows.Err()!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	out(w,result)
 }
 
 func (s *Service) revokeInvite(w http.ResponseWriter,r *http.Request) {
