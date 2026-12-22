@@ -2,8 +2,10 @@ package community
 
 import (
 	"bytes"
+	"crypto/rand"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -60,6 +62,7 @@ type communitySettingsInput struct { Description string `json:"description"`; Ru
 type communityLeaderInput struct { AccountID string `json:"account_id"` }
 type communityFeedbackInput struct { Category string `json:"category"`; Body string `json:"body"` }
 type communityFeedbackTriageInput struct { Status string `json:"status"` }
+type communityInviteInput struct { MaxUses int `json:"max_uses"`; ExpiresInDays int `json:"expires_in_days"` }
 type communityProfile struct {
 	AccountID   string  `json:"account_id"`
 	DisplayName string  `json:"display_name"`
@@ -142,6 +145,8 @@ func Register(m *http.ServeMux, db *pgxpool.Pool, authed func(http.Handler) http
 	m.Handle("PUT /v1/communities/{id}/owner/{account_id}", authed(http.HandlerFunc(s.transferOwner)))
 	m.Handle("GET /v1/communities/{id}/moderation", authed(http.HandlerFunc(s.moderationEvents)))
 	m.Handle("DELETE /v1/communities/{id}/leaders/{account_id}", authed(http.HandlerFunc(s.removeLeader)))
+	m.Handle("POST /v1/communities/{id}/invites", authed(http.HandlerFunc(s.createInvite)))
+	m.Handle("POST /v1/communities/{id}/invites/{invite_id}/revoke", authed(http.HandlerFunc(s.revokeInvite)))
 	m.Handle("POST /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.submitFeedback)))
 	m.Handle("GET /v1/communities/{id}/feedback", authed(http.HandlerFunc(s.listFeedback)))
 	m.Handle("PATCH /v1/communities/{id}/feedback/{feedback_id}", authed(http.HandlerFunc(s.updateFeedbackStatus)))
@@ -367,6 +372,37 @@ func (s *Service) feedbackCounts(w http.ResponseWriter,r *http.Request) {
 	var newCount,reviewedCount,resolvedCount,bugCount,ideaCount,otherCount int
 	if err:=s.DB.QueryRow(ctx,"SELECT count(*) FILTER(WHERE status='new'),count(*) FILTER(WHERE status='reviewed'),count(*) FILTER(WHERE status='resolved'),count(*) FILTER(WHERE category='bug'),count(*) FILTER(WHERE category='idea'),count(*) FILTER(WHERE category='other') FROM community_feedback WHERE community_id=$1::uuid",communityID).Scan(&newCount,&reviewedCount,&resolvedCount,&bugCount,&ideaCount,&otherCount); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
 	out(w,map[string]int{"new":newCount,"reviewed":reviewedCount,"resolved":resolvedCount,"bug":bugCount,"idea":ideaCount,"other":otherCount,"total":newCount+reviewedCount+resolvedCount})
+}
+
+func (s *Service) createInvite(w http.ResponseWriter,r *http.Request) {
+	communityID := strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	if !requestKeyPattern.MatchString(communityID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	var input communityInviteInput
+	if !decode(w,r,&input) { return }
+	if input.MaxUses<1 || input.MaxUses>500 || input.ExpiresInDays<1 || input.ExpiresInDays>90 { http.Error(w,"invalid request",http.StatusBadRequest); return }
+	token:=make([]byte,32)
+	if _,err:=rand.Read(token); err!=nil { http.Error(w,"unavailable",http.StatusServiceUnavailable); return }
+	tokenText:=base64.RawURLEncoding.EncodeToString(token)
+	tokenHash:=sha256.Sum256(token)
+	ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	var inviteID string
+	var expiresAt time.Time
+	accountID:=auth.Current(r).ID
+	err:=s.DB.QueryRow(ctx,"INSERT INTO community_invites(community_id,created_by,token_hash,max_uses,expires_at) SELECT c.id,$2::uuid,$3,$4,now()+make_interval(days=>$5) FROM communities c WHERE c.id=$1::uuid AND (c.owner_id=$2::uuid OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=c.id AND m.account_id=$2::uuid AND m.role='leader')) RETURNING id,expires_at",communityID,accountID,tokenHash[:],input.MaxUses,input.ExpiresInDays).Scan(&inviteID,&expiresAt)
+	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	out(w,map[string]any{"id":inviteID,"invite_url":"https://amino.albertosolar.me/invite/"+tokenText,"expires_at":expiresAt,"max_uses":input.MaxUses})
+}
+
+func (s *Service) revokeInvite(w http.ResponseWriter,r *http.Request) {
+	communityID:=strings.ToLower(strings.TrimSpace(r.PathValue("id")))
+	inviteID:=strings.ToLower(strings.TrimSpace(r.PathValue("invite_id")))
+	if !requestKeyPattern.MatchString(communityID) || !requestKeyPattern.MatchString(inviteID) { http.Error(w,"unavailable",http.StatusNotFound); return }
+	ctx,cancel:=context.WithTimeout(r.Context(),5*time.Second); defer cancel()
+	accountID:=auth.Current(r).ID
+	var id string
+	err:=s.DB.QueryRow(ctx,"UPDATE community_invites i SET revoked_at=now() FROM communities c WHERE i.id=$1::uuid AND i.community_id=$2::uuid AND c.id=i.community_id AND i.revoked_at IS NULL AND (c.owner_id=$3::uuid OR EXISTS(SELECT 1 FROM memberships m WHERE m.community_id=c.id AND m.account_id=$3::uuid AND m.role='leader')) RETURNING i.id",inviteID,communityID,accountID).Scan(&id)
+	if err!=nil { http.Error(w,"unavailable",http.StatusNotFound); return }
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) moderationEvents(w http.ResponseWriter, r *http.Request) {
