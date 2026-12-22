@@ -30,6 +30,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // APKs de prueba instalables. Para distribuir en Play Store se configurará
+    // una clave de release gestionada fuera del repositorio.
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
 
 }
 
