@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'auth_api.dart';
 import 'async_state.dart';
 import 'theme.dart';
@@ -1403,6 +1404,21 @@ class _FeedPageState extends State<FeedPage> {
               aminoRoute(
                 '/communities/moderation',
                 CommunityModerationPage(
+                  api: widget.api,
+                  communityId: communityId,
+                ),
+              ),
+            ),
+          ),
+        if (value(widget.community, 'role') == 'leader')
+          IconButton(
+            tooltip: 'Invitaciones',
+            icon: const Icon(Icons.link_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              aminoRoute(
+                '/communities/invites',
+                CommunityInvitesPage(
                   api: widget.api,
                   communityId: communityId,
                 ),
@@ -3109,6 +3125,317 @@ class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
         ],
       ),
     ),
+  );
+}
+
+class CommunityInvitesPage extends StatefulWidget {
+  const CommunityInvitesPage({
+    super.key,
+    required this.api,
+    required this.communityId,
+  });
+  final AuthApi api;
+  final String communityId;
+
+  @override
+  State<CommunityInvitesPage> createState() => _CommunityInvitesPageState();
+}
+
+class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
+  List<dynamic> invites = [];
+  String? createdLink;
+  bool loading = true;
+  bool creating = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final result = await widget.api.communityInvites(widget.communityId);
+      if (mounted) setState(() { invites = result; loading = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { error = e.message; loading = false; });
+    }
+  }
+
+  Future<void> createInvite() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Crear enlace de invitación'),
+        content: const Text(
+          'El enlace permitirá entrar a un máximo de 50 personas y caducará en 30 días. Se mostrará una sola vez.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Crear enlace'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => creating = true);
+    try {
+      final result = await widget.api.createCommunityInvite(
+        widget.communityId,
+      );
+      if (!mounted) return;
+      setState(() => createdLink = result['invite_url'] as String?);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo crear el enlace: ${e.message}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => creating = false);
+    }
+  }
+
+  Future<void> copyLink() async {
+    final link = createdLink;
+    if (link == null) return;
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enlace copiado. Compártelo con quien quieras invitar.')),
+      );
+    }
+  }
+
+  Future<void> revokeInvite(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Revocar invitación'),
+        content: const Text('Quien tenga el enlace ya no podrá usarlo.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Revocar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.api.revokeCommunityInvite(widget.communityId, id);
+      await refresh();
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo revocar: ${e.message}')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Invitaciones')),
+    body: RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(Spacing.medium),
+            child: FilledButton.icon(
+              onPressed: creating ? null : createInvite,
+              icon: creating
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.link),
+              label: Text(creating ? 'Creando enlace…' : 'Crear invitación'),
+            ),
+          ),
+          if (createdLink != null)
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: Spacing.medium),
+              child: Padding(
+                padding: const EdgeInsets.all(Spacing.medium),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Enlace listo para compartir'),
+                    const SizedBox(height: Spacing.small),
+                    SelectableText(createdLink!),
+                    const SizedBox(height: Spacing.small),
+                    OutlinedButton.icon(
+                      onPressed: copyLink,
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Copiar enlace'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            AsyncStateBanner(
+              loading: false,
+              error: error,
+              empty: false,
+              emptyMessage: '',
+              onRetry: refresh,
+            ),
+          if (!loading && error == null && invites.isEmpty)
+            const ListTile(title: Text('Todavía no hay invitaciones.')),
+          for (final invite in invites)
+            if (invite is Map<String, dynamic>)
+              ListTile(
+                leading: const Icon(Icons.link_outlined),
+                title: Text(
+                  invite['revoked_at'] == null ? 'Invitación activa' : 'Invitación revocada',
+                ),
+                subtitle: Text(
+                  '${invite['used_count']} de ${invite['max_uses']} usos · Caduca ${DateTime.tryParse(invite['expires_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
+                ),
+                trailing: invite['revoked_at'] == null
+                    ? IconButton(
+                        tooltip: 'Revocar invitación',
+                        onPressed: () => revokeInvite(invite['id'] as String),
+                        icon: const Icon(Icons.link_off_outlined),
+                      )
+                    : null,
+              ),
+        ],
+      ),
+    ),
+  );
+}
+
+class InviteAcceptancePage extends StatefulWidget {
+  const InviteAcceptancePage({
+    super.key,
+    required this.api,
+    required this.token,
+  });
+  final AuthApi api;
+  final String token;
+
+  @override
+  State<InviteAcceptancePage> createState() => _InviteAcceptancePageState();
+}
+
+class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
+  Map<String, dynamic>? community;
+  String? error;
+  bool loading = true;
+  bool accepting = false;
+  bool joined = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final result = await widget.api.previewCommunityInvite(widget.token);
+      if (mounted) setState(() { community = result; loading = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { error = e.message; loading = false; });
+    }
+  }
+
+  Future<void> accept() async {
+    setState(() => accepting = true);
+    try {
+      await widget.api.acceptCommunityInvite(widget.token);
+      if (mounted) setState(() { joined = true; accepting = false; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { error = e.message; accepting = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Invitación a comunidad')),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : error != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.large),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.link_off, size: 40),
+                  const SizedBox(height: Spacing.medium),
+                  Text('Este enlace no está disponible: $error'),
+                ],
+              ),
+            ),
+          )
+        : joined
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_circle_outline, size: 48),
+                const SizedBox(height: Spacing.medium),
+                Text('Ya formas parte de ${community?['name'] ?? 'la comunidad'}.'),
+                const SizedBox(height: Spacing.medium),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Volver a Amino'),
+                ),
+              ],
+            ),
+          )
+        : ListView(
+            padding: const EdgeInsets.all(Spacing.large),
+            children: [
+              Icon(
+                Icons.groups_2_outlined,
+                size: 60,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: Spacing.medium),
+              Text(
+                community?['name'] as String? ?? 'Comunidad',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: Spacing.small),
+              Text(community?['description'] as String? ?? ''),
+              const SizedBox(height: Spacing.medium),
+              Text(
+                community?['visibility'] == 'private'
+                    ? 'Comunidad privada · tienes invitación'
+                    : 'Comunidad pública',
+              ),
+              const SizedBox(height: Spacing.large),
+              FilledButton.icon(
+                onPressed: accepting ? null : accept,
+                icon: accepting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.group_add_outlined),
+                label: Text(accepting ? 'Uniéndote…' : 'Unirme a la comunidad'),
+              ),
+            ],
+          ),
   );
 }
 
