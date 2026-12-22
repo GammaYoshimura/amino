@@ -2809,6 +2809,7 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
   List<dynamic> entries = [];
   Map<String, dynamic> counts = {};
   String statusFilter = '';
+  String categoryFilter = '';
   bool loading = true;
   bool updating = false;
   String? error;
@@ -2826,6 +2827,7 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
         widget.api.communityFeedback(
           widget.communityId,
           status: statusFilter,
+          category: categoryFilter,
         ),
         widget.api.communityFeedbackCounts(widget.communityId),
       ]);
@@ -2849,6 +2851,11 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
 
   void selectStatus(String status) {
     setState(() => statusFilter = status);
+    refresh();
+  }
+
+  void selectCategory(String category) {
+    setState(() => categoryFilter = category);
     refresh();
   }
 
@@ -2928,6 +2935,34 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
                   label: Text('Resueltos (${counts['resolved'] ?? 0})'),
                   selected: statusFilter == 'resolved',
                   onSelected: (_) => selectStatus('resolved'),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.medium),
+            child: Wrap(
+              spacing: Spacing.small,
+              children: [
+                ChoiceChip(
+                  label: Text('Todas las categorías (${counts['total'] ?? 0})'),
+                  selected: categoryFilter.isEmpty,
+                  onSelected: (_) => selectCategory(''),
+                ),
+                ChoiceChip(
+                  label: Text('Problemas (${counts['bug'] ?? 0})'),
+                  selected: categoryFilter == 'bug',
+                  onSelected: (_) => selectCategory('bug'),
+                ),
+                ChoiceChip(
+                  label: Text('Ideas (${counts['idea'] ?? 0})'),
+                  selected: categoryFilter == 'idea',
+                  onSelected: (_) => selectCategory('idea'),
+                ),
+                ChoiceChip(
+                  label: Text('Otros (${counts['other'] ?? 0})'),
+                  selected: categoryFilter == 'other',
+                  onSelected: (_) => selectCategory('other'),
                 ),
               ],
             ),
