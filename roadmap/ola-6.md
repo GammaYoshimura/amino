@@ -83,5 +83,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2308 | B211 | Rediseñar diálogos y paneles modales | Implementado, APK 62 compilada |
 | 2309 | B212 | Rediseñar invitaciones y feedback propio | Implementado, APK 63 compilada |
 | 2310 | B213 | Rediseñar creación de comunidades y publicaciones | Implementado, APK 64 compilada |
+| 2311 | B214 | Unificar estados restantes de comunidad y cuenta | Implementado, APK 65 compilada |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
