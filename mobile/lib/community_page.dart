@@ -1418,10 +1418,7 @@ class _FeedPageState extends State<FeedPage> {
               context,
               aminoRoute(
                 '/communities/invites',
-                CommunityInvitesPage(
-                  api: widget.api,
-                  communityId: communityId,
-                ),
+                CommunityInvitesPage(api: widget.api, communityId: communityId),
               ),
             ),
           ),
@@ -2235,7 +2232,8 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
   bool loading = true;
   String? error;
   Iterable<dynamic> get visibleMembers => members.where(
-    (item) => item is Map<String, dynamic> &&
+    (item) =>
+        item is Map<String, dynamic> &&
         (!leadersOnly || item['role'] == 'leader'),
   );
   @override
@@ -2274,7 +2272,8 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
   }
 
   Future<void> appointLeader(Map<String, dynamic> item) async {
-    final name = item['alias'] as String? ??
+    final name =
+        item['alias'] as String? ??
         item['display_name'] as String? ??
         'este miembro';
     final confirmed = await showDialog<bool>(
@@ -2315,7 +2314,8 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
   }
 
   Future<void> removeMember(Map<String, dynamic> item) async {
-    final name = item['alias'] as String? ??
+    final name =
+        item['alias'] as String? ??
         item['display_name'] as String? ??
         'este miembro';
     final confirmed = await showDialog<bool>(
@@ -2358,7 +2358,8 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
   }
 
   Future<void> transferOwnership(Map<String, dynamic> item) async {
-    final name = item['alias'] as String? ??
+    final name =
+        item['alias'] as String? ??
         item['display_name'] as String? ??
         'este líder';
     final confirmed = await showDialog<bool>(
@@ -2394,14 +2395,17 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo transferir la propiedad: ${e.message}')),
+          SnackBar(
+            content: Text('No se pudo transferir la propiedad: ${e.message}'),
+          ),
         );
       }
     }
   }
 
   Future<void> revokeLeader(Map<String, dynamic> item) async {
-    final name = item['alias'] as String? ??
+    final name =
+        item['alias'] as String? ??
         item['display_name'] as String? ??
         'este líder';
     final confirmed = await showDialog<bool>(
@@ -2428,9 +2432,9 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
         item['account_id'] as String,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$name ahora es miembro normal.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$name ahora es miembro normal.')));
       await refresh();
     } on AuthException catch (e) {
       if (mounted) {
@@ -2608,9 +2612,17 @@ class _CommunityModerationPageState extends State<CommunityModerationPage> {
       final result = await widget.api.communityModerationEvents(
         widget.communityId,
       );
-      if (mounted) setState(() { events = result; loading = false; });
+      if (mounted)
+        setState(() {
+          events = result;
+          loading = false;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { error = e.message; loading = false; });
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
     }
   }
 
@@ -2653,9 +2665,9 @@ class _CommunityModerationPageState extends State<CommunityModerationPage> {
                   '${event['actor_name'] as String? ?? 'Líder'} ${actionLabel(event['action'] as String? ?? '')} ${event['target_name'] as String? ?? 'miembro'}',
                 ),
                 subtitle: Text(
-                  DateTime.tryParse(event['created_at'] as String? ?? '')
-                          ?.toLocal()
-                          .toString() ??
+                  DateTime.tryParse(
+                        event['created_at'] as String? ?? '',
+                      )?.toLocal().toString() ??
                       '',
                 ),
               ),
@@ -2695,7 +2707,9 @@ class _CommunityFeedbackPageState extends State<CommunityFeedbackPage> {
     final text = body.text.trim();
     if (text.runes.length < 20) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cuéntanos un poco más: mínimo 20 caracteres.')),
+        const SnackBar(
+          content: Text('Cuéntanos un poco más: mínimo 20 caracteres.'),
+        ),
       );
       return;
     }
@@ -2714,7 +2728,9 @@ class _CommunityFeedbackPageState extends State<CommunityFeedbackPage> {
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo enviar el feedback: ${e.message}')),
+          SnackBar(
+            content: Text('No se pudo enviar el feedback: ${e.message}'),
+          ),
         );
       }
     } finally {
@@ -2759,7 +2775,9 @@ class _CommunityFeedbackPageState extends State<CommunityFeedbackPage> {
             DropdownMenuItem(value: 'bug', child: Text('Problema o error')),
             DropdownMenuItem(value: 'other', child: Text('Otro')),
           ],
-          onChanged: sending ? null : (value) => setState(() => category = value ?? 'idea'),
+          onChanged: sending
+              ? null
+              : (value) => setState(() => category = value ?? 'idea'),
         ),
         const SizedBox(height: Spacing.medium),
         TextField(
@@ -2821,7 +2839,8 @@ class CommunityFeedbackInboxPage extends StatefulWidget {
       _CommunityFeedbackInboxPageState();
 }
 
-class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage> {
+class _CommunityFeedbackInboxPageState
+    extends State<CommunityFeedbackInboxPage> {
   List<dynamic> entries = [];
   Map<String, dynamic> counts = {};
   String statusFilter = '';
@@ -2837,7 +2856,10 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
   }
 
   Future<void> refresh() async {
-    setState(() { loading = true; error = null; });
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final result = await Future.wait([
         widget.api.communityFeedback(
@@ -2855,7 +2877,11 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
         });
       }
     } on AuthException catch (e) {
-      if (mounted) setState(() { error = e.message; loading = false; });
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
     }
   }
 
@@ -2875,7 +2901,11 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
     }
     if (categoryFilter.isNotEmpty) {
       filters.add(
-        'categoría ${categoryFilter == 'bug' ? 'problema' : categoryFilter == 'idea' ? 'idea' : 'otro'}',
+        'categoría ${categoryFilter == 'bug'
+            ? 'problema'
+            : categoryFilter == 'idea'
+            ? 'idea'
+            : 'otro'}',
       );
     }
     return 'No hay feedback con ${filters.join(' y ')}. Prueba otro filtro.';
@@ -2926,7 +2956,10 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Feedback recibido'),
-          Text('${counts['new'] ?? 0} nuevos', style: Theme.of(context).textTheme.labelSmall),
+          Text(
+            '${counts['new'] ?? 0} nuevos',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
         ],
       ),
     ),
@@ -3009,7 +3042,11 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug' ? 'Problema' : entry['category'] == 'idea' ? 'Idea' : 'Otro'}',
+                      '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug'
+                          ? 'Problema'
+                          : entry['category'] == 'idea'
+                          ? 'Idea'
+                          : 'Otro'}',
                     ),
                     const SizedBox(height: Spacing.small),
                     Chip(
@@ -3028,10 +3065,7 @@ class _CommunityFeedbackInboxPageState extends State<CommunityFeedbackInboxPage>
                   tooltip: 'Actualizar estado',
                   onSelected: updating
                       ? null
-                      : (status) => updateStatus(
-                          entry['id'] as String,
-                          status,
-                        ),
+                      : (status) => updateStatus(entry['id'] as String, status),
                   itemBuilder: (context) => const [
                     PopupMenuItem(value: 'new', child: Text('Marcar nuevo')),
                     PopupMenuItem(
@@ -3077,12 +3111,23 @@ class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
   }
 
   Future<void> refresh() async {
-    setState(() { loading = true; error = null; });
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final result = await widget.api.myCommunityFeedback(widget.communityId);
-      if (mounted) setState(() { entries = result; loading = false; });
+      if (mounted)
+        setState(() {
+          entries = result;
+          loading = false;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { error = e.message; loading = false; });
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
     }
   }
 
@@ -3115,7 +3160,11 @@ class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
               ListTile(
                 leading: const Icon(Icons.feedback_outlined),
                 title: Text(
-                  '${entry['category'] == 'bug' ? 'Problema' : entry['category'] == 'idea' ? 'Idea' : 'Otro'} · ${statusLabel(entry['status'] as String? ?? 'new')}',
+                  '${entry['category'] == 'bug'
+                      ? 'Problema'
+                      : entry['category'] == 'idea'
+                      ? 'Idea'
+                      : 'Otro'} · ${statusLabel(entry['status'] as String? ?? 'new')}',
                 ),
                 subtitle: Text(
                   '${entry['body'] as String? ?? ''}\\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}${entry['reviewer_name'] == null ? '' : '\\nRevisado por ${entry['reviewer_name']}'}',
@@ -3155,12 +3204,23 @@ class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
   }
 
   Future<void> refresh() async {
-    setState(() { loading = true; error = null; });
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final result = await widget.api.communityInvites(widget.communityId);
-      if (mounted) setState(() { invites = result; loading = false; });
+      if (mounted)
+        setState(() {
+          invites = result;
+          loading = false;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { error = e.message; loading = false; });
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
     }
   }
 
@@ -3187,9 +3247,7 @@ class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
     if (confirmed != true || !mounted) return;
     setState(() => creating = true);
     try {
-      final result = await widget.api.createCommunityInvite(
-        widget.communityId,
-      );
+      final result = await widget.api.createCommunityInvite(widget.communityId);
       if (!mounted) return;
       setState(() => createdLink = result['invite_url'] as String?);
       await refresh();
@@ -3210,7 +3268,11 @@ class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
     await Clipboard.setData(ClipboardData(text: link));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enlace copiado. Compártelo con quien quieras invitar.')),
+        const SnackBar(
+          content: Text(
+            'Enlace copiado. Compártelo con quien quieras invitar.',
+          ),
+        ),
       );
     }
   }
@@ -3303,7 +3365,9 @@ class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
               ListTile(
                 leading: const Icon(Icons.link_outlined),
                 title: Text(
-                  invite['revoked_at'] == null ? 'Invitación activa' : 'Invitación revocada',
+                  invite['revoked_at'] == null
+                      ? 'Invitación activa'
+                      : 'Invitación revocada',
                 ),
                 subtitle: Text(
                   '${invite['used_count']} de ${invite['max_uses']} usos · Caduca ${DateTime.tryParse(invite['expires_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
@@ -3351,9 +3415,17 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
   Future<void> load() async {
     try {
       final result = await widget.api.previewCommunityInvite(widget.token);
-      if (mounted) setState(() { community = result; loading = false; });
+      if (mounted)
+        setState(() {
+          community = result;
+          loading = false;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { error = e.message; loading = false; });
+      if (mounted)
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
     }
   }
 
@@ -3361,9 +3433,17 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
     setState(() => accepting = true);
     try {
       await widget.api.acceptCommunityInvite(widget.token);
-      if (mounted) setState(() { joined = true; accepting = false; });
+      if (mounted)
+        setState(() {
+          joined = true;
+          accepting = false;
+        });
     } on AuthException catch (e) {
-      if (mounted) setState(() { error = e.message; accepting = false; });
+      if (mounted)
+        setState(() {
+          error = e.message;
+          accepting = false;
+        });
     }
   }
 
@@ -3393,7 +3473,9 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
               children: [
                 const Icon(Icons.check_circle_outline, size: 48),
                 const SizedBox(height: Spacing.medium),
-                Text('Ya formas parte de ${community?['name'] ?? 'la comunidad'}.'),
+                Text(
+                  'Ya formas parte de ${community?['name'] ?? 'la comunidad'}.',
+                ),
                 const SizedBox(height: Spacing.medium),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
@@ -3979,33 +4061,63 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
           ),
         ),
-        if (loading) const LinearProgressIndicator(),
-        if (error != null)
-          Text(
-            error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
         Expanded(
-          child: ListView(
-            children: [
-              for (final item in results)
-                if (item is Map<String, dynamic>)
-                  ListTile(
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.people_outline),
+          child: RefreshIndicator(
+            onRefresh: search,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                AsyncStateBanner(
+                  loading: loading,
+                  error: error,
+                  empty: !loading && error == null && results.isEmpty,
+                  emptyMessage: query.text.trim().isEmpty
+                      ? 'Aún no hay comunidades públicas para explorar.'
+                      : 'No encontramos comunidades con ese nombre. Prueba otra búsqueda.',
+                  onRetry: search,
+                ),
+                for (final item in results)
+                  if (item is Map<String, dynamic>)
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: communityColorFor(item),
+                          child: const Icon(
+                            Icons.people_outline,
+                            color: Colors.white,
+                          ),
+                        ),
+                        title: Text(value(item, 'name') as String? ?? ''),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (value(item, 'members') ?? 0).toString() +
+                                  ' miembros · amino/' +
+                                  (value(item, 'slug') ?? '').toString(),
+                            ),
+                            if ((value(item, 'description') as String? ?? '')
+                                .trim()
+                                .isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  value(item, 'description') as String,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                        trailing: FilledButton(
+                          onPressed: loading ? null : () => join(item),
+                          child: const Text('Unirme'),
+                        ),
+                      ),
                     ),
-                    title: Text(value(item, 'name') as String? ?? ''),
-                    subtitle: Text(
-                      (value(item, 'members') ?? 0).toString() +
-                          ' miembros · amino/' +
-                          (value(item, 'slug') ?? '').toString(),
-                    ),
-                    trailing: FilledButton(
-                      onPressed: () => join(item),
-                      child: const Text('Unirme'),
-                    ),
-                  ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -4017,4 +4129,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
             body: content,
           );
   }
+}
+
+Color communityColorFor(Map<String, dynamic> item) {
+  final raw = value(item, 'accent_color') as String? ?? '#6750A4';
+  final hex = raw.replaceFirst('#', '');
+  return Color(int.tryParse('FF$hex', radix: 16) ?? 0xFF6750A4);
 }
