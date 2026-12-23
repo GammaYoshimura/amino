@@ -340,6 +340,146 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    drawer: Drawer(
+      width: 312,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xff6037d5),
+                      Color(0xff9b68ee),
+                      Color(0xffff7581),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .2),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(
+                        Icons.bubble_chart_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(height: 17),
+                    Text(
+                      'Amino',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      displayName,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: .88),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'TU ESPACIO',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    letterSpacing: 1.4,
+                    fontWeight: FontWeight.w900,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _drawerItem(
+              context,
+              icon: Icons.people_alt_rounded,
+              label: 'Mis comunidades',
+              index: 0,
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.explore_rounded,
+              label: 'Explorar',
+              index: 1,
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.dynamic_feed_rounded,
+              label: 'Actividad reciente',
+              index: 2,
+            ),
+            ListTile(
+              leading: const Icon(Icons.forum_rounded),
+              title: const Text('Mis salas'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  aminoRoute('/chats/joined', JoinedChatsPage(api: widget.api)),
+                );
+              },
+            ),
+            const Spacer(),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.person_outline_rounded),
+              title: const Text('Editar perfil'),
+              onTap: () {
+                Navigator.pop(context);
+                editProfile();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.devices_outlined),
+              title: const Text('Dispositivos conectados'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(
+                  context,
+                ).push(aminoRoute('/sessions', SessionsPage(api: widget.api)));
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.logout_rounded,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'Cerrar sesión',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                widget.logout();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
     appBar: AppBar(
       title: Row(
         children: [
@@ -707,6 +847,35 @@ class _HomePageState extends State<HomePage> {
       ],
     ),
   );
+
+  Widget _drawerItem(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required int index,
+  }) {
+    final selected = selectedTab == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: ListTile(
+        selected: selected,
+        selectedTileColor: const Color(0xffeee6ff),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        leading: Icon(icon, color: selected ? const Color(0xff6237d8) : null),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+        onTap: () {
+          Navigator.pop(context);
+          setState(() => selectedTab = index);
+          if (index == 0) refresh();
+        },
+      ),
+    );
+  }
 }
 
 class RecentPage extends StatefulWidget {
@@ -3996,62 +4165,117 @@ class _CommunityProfilePageState extends State<CommunityProfilePage> {
               onRetry: load,
             ),
           )
-        : Padding(
-            padding: const EdgeInsets.all(Spacing.large),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: CircleAvatar(
-                    radius: 36,
-                    child: Text(
-                      ((profile?['alias'] as String?) ??
-                              (profile?['display_name'] as String?) ??
-                              'A')
-                          .characters
-                          .first
-                          .toUpperCase(),
-                      style: Theme.of(context).textTheme.headlineSmall,
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xff6037d5), Color(0xff9061ea)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.all(Radius.circular(28)),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 42,
+                      backgroundColor: Colors.white.withValues(alpha: .2),
+                      child: Text(
+                        ((profile?['alias'] as String?) ??
+                                (profile?['display_name'] as String?) ??
+                                'A')
+                            .characters
+                            .first
+                            .toUpperCase(),
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: Spacing.medium),
-                Center(
-                  child: Text(
-                    profile?['alias'] as String? ??
-                        profile?['display_name'] as String? ??
-                        'Miembro',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                if (profile?['alias'] != null) ...[
-                  const SizedBox(height: Spacing.small),
-                  Center(
-                    child: Text(
-                      profile?['display_name'] as String? ?? '',
-                      style: Theme.of(context).textTheme.labelMedium,
+                    const SizedBox(height: 12),
+                    Text(
+                      profile?['alias'] as String? ??
+                          profile?['display_name'] as String? ??
+                          'Miembro',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                          ),
+                      textAlign: TextAlign.center,
                     ),
+                    if (profile?['alias'] != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        profile?['display_name'] as String? ?? '',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .82),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .16),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'MIEMBRO DE LA COMUNIDAD',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 10,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sobre mí',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        (profile?['bio'] as String?)?.trim().isNotEmpty == true
+                            ? profile!['bio'] as String
+                            : 'Todavía no ha añadido una biografía.',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(height: 1.4),
+                      ),
+                    ],
                   ),
-                ],
-                const SizedBox(height: Spacing.large),
-                Text(
-                  'Biografía',
-                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: Spacing.small),
-                Text(
-                  (profile?['bio'] as String?)?.isNotEmpty == true
-                      ? profile!['bio'] as String
-                      : 'Todavía no ha añadido una biografía.',
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.translate_rounded),
+                  title: const Text('Idioma'),
+                  subtitle: Text(profile?['language'] as String? ?? 'es'),
                 ),
-                const SizedBox(height: Spacing.medium),
-                Text(
-                  'Idioma: ${profile?['language'] as String? ?? 'es'}',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
   );
 }
@@ -4562,6 +4786,32 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final content = Column(
       children: [
         Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ENCUENTRA TU GENTE',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: const Color(0xff7954cc),
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '¿Qué te apasiona?',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
           padding: const EdgeInsets.all(Spacing.medium),
           child: TextField(
             controller: query,
@@ -4628,50 +4878,143 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   if (item is Map<String, dynamic>)
                     Card(
                       clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: communityColorFor(item),
-                          child: const Icon(
-                            Icons.people_outline,
-                            color: Colors.white,
-                          ),
-                        ),
-                        title: Text(value(item, 'name') as String? ?? ''),
-                        subtitle: Column(
+                      child: InkWell(
+                        onTap: () => preview(item),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              (value(item, 'members') ?? 0).toString() +
-                                  ' miembros · amino/' +
-                                  (value(item, 'slug') ?? '').toString(),
-                            ),
-                            if ((value(item, 'description') as String? ?? '')
-                                .trim()
-                                .isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  value(item, 'description') as String,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
+                            Container(
+                              height: 74,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    communityColorFor(item),
+                                    Color.lerp(
+                                      communityColorFor(item),
+                                      const Color(0xff211536),
+                                      .24,
+                                    )!,
+                                  ],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.bottomRight,
                                 ),
                               ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 25,
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: .2,
+                                    ),
+                                    child: const Icon(
+                                      Icons.auto_awesome_rounded,
+                                      color: Colors.white,
+                                      size: 25,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      value(item, 'name') as String? ??
+                                          'Comunidad',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                15,
+                                13,
+                                15,
+                                15,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.people_alt_rounded,
+                                        size: 16,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        '${value(item, 'members') ?? 0} miembros',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '· amino/${value(item, 'slug') ?? ''}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                  if ((value(item, 'description') as String? ??
+                                          '')
+                                      .trim()
+                                      .isNotEmpty) ...[
+                                    const SizedBox(height: 7),
+                                    Text(
+                                      value(item, 'description') as String,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child:
+                                        joiningCommunityId == value(item, 'id')
+                                        ? const LinearProgressIndicator()
+                                        : OutlinedButton.icon(
+                                            onPressed:
+                                                loading ||
+                                                    joiningCommunityId != null
+                                                ? null
+                                                : () => preview(item),
+                                            icon: const Icon(
+                                              Icons.group_add_outlined,
+                                            ),
+                                            label: const Text(
+                                              'Conocer comunidad',
+                                            ),
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
-                        trailing: joiningCommunityId == value(item, 'id')
-                            ? const SizedBox.square(
-                                dimension: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : FilledButton(
-                                onPressed: loading || joiningCommunityId != null
-                                    ? null
-                                    : () => preview(item),
-                                child: const Text('Ver comunidad'),
-                              ),
-                        onTap: () => preview(item),
                       ),
                     ),
               ],
