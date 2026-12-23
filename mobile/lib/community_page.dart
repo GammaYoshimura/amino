@@ -1124,12 +1124,23 @@ class _FeedPageState extends State<FeedPage> {
     );
     final colors = {
       '#6750A4': 'Violeta',
+      '#D94383': 'Rosa',
       '#1565C0': 'Azul',
-      '#00897B': 'Verde azulado',
+      '#00897B': 'Turquesa',
       '#C62828': 'Rojo',
       '#EF6C00': 'Naranja',
+      '#7048E8': 'Lavanda',
+      '#279B61': 'Verde',
+      '#F4B400': 'Dorado',
+      '#334EAC': 'Índigo',
+      '#00A6A6': 'Aguamarina',
+      '#E56B6F': 'Coral',
     };
-    var color = value(widget.community, 'accent_color') as String? ?? '#6750A4';
+    final storedColor =
+        value(widget.community, 'accent_color') as String? ?? '#6750A4';
+    var color = colors.containsKey(storedColor)
+        ? storedColor
+        : colors.keys.first;
     var saving = false;
     String? dialogError;
     final saved = await showDialog<bool>(
@@ -1158,23 +1169,64 @@ class _FeedPageState extends State<FeedPage> {
                   maxLines: 5,
                   decoration: const InputDecoration(labelText: 'Reglas'),
                 ),
-                DropdownButtonFormField<String>(
-                  initialValue: colors.containsKey(color)
-                      ? color
-                      : colors.keys.first,
-                  decoration: const InputDecoration(
-                    labelText: 'Color de comunidad',
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Color de tu comunidad',
+                    style: Theme.of(dialogContext).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  items: [
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
                     for (final entry in colors.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
+                      Semantics(
+                        label: entry.value,
+                        button: true,
+                        selected: color == entry.key,
+                        child: Tooltip(
+                          message: entry.value,
+                          child: InkWell(
+                            onTap: saving
+                                ? null
+                                : () => updateDialog(() => color = entry.key),
+                            customBorder: const CircleBorder(),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Color(
+                                  int.parse(
+                                    'FF${entry.key.substring(1)}',
+                                    radix: 16,
+                                  ),
+                                ),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: color == entry.key
+                                      ? Theme.of(
+                                          dialogContext,
+                                        ).colorScheme.onSurface
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                              child: color == entry.key
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      color: Colors.white,
+                                      size: 20,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
                       ),
                   ],
-                  onChanged: saving
-                      ? null
-                      : (value) => updateDialog(() => color = value ?? color),
                 ),
                 if (dialogError != null)
                   Text(
