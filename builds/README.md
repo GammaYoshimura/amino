@@ -1,5 +1,9 @@
 # APKs de prueba
 
+**APK 74 · versión 0.3.19 · build 74.** Archivo: `amino-community-74.apk` (ARM64). Las acciones de comentar y dar «me gusta» caben en la tarjeta del feed; líderes y autores tienen el menú de gestión, y los líderes pueden retirar publicaciones con auditoría en el servidor.
+
+SHA-256: `785B9D8B05CD2154508F443F75508B3BB1F45078512DC1BC6ACE6916CF115002`.
+
 **APK 73 · versión 0.3.18 · build 73.** Archivo: `amino-community-73.apk` (ARM64). La barra lateral muestra el perfil editable, destinos principales y accesos directos a las comunidades propias.
 
 SHA-256: `715880A59D0B30C7CE237CD78EFE3FCBEE760580838F03653ECC16D173F9179F`.

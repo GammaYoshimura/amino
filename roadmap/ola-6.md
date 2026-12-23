@@ -93,5 +93,7 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2318 | B221 | Crear comunidad en pantalla completa | Implementado, APK 72 compilada |
 | 2319 | B222 | Publicar en editor de pantalla completa | Implementado, APK 72 compilada |
 | 2320 | B223 | Convertir la barra lateral en navegación de comunidades | Implementado, APK 73 compilada |
+| 2321 | B224 | Hacer accesibles las acciones del feed en móvil | En curso |
+| 2322 | B225 | Permitir a líderes moderar publicaciones | Implementado y desplegado |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
