@@ -11,6 +11,8 @@ import 'theme.dart';
 dynamic value(Map<String, dynamic> item, String key) =>
     item[key] ?? item[key[0].toUpperCase() + key.substring(1)];
 
+void _noop() {}
+
 Route<void> aminoRoute(String name, Widget page) => MaterialPageRoute<void>(
   settings: RouteSettings(name: name),
   maintainState: true,
@@ -2615,12 +2617,12 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
               ],
             ),
           if (!loading && error == null && rooms.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(Spacing.large),
-              child: Text(
-                'Aún no te has unido a ninguna sala.',
-                textAlign: TextAlign.center,
-              ),
+            const AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: 'Aún no te has unido a ninguna sala.',
+              onRetry: _noop,
             ),
           for (final raw in rooms)
             if (raw is Map<String, dynamic>)
@@ -3309,12 +3311,14 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
               onRetry: refresh,
             ),
           if (!loading && error == null && visibleMembers.isEmpty)
-            ListTile(
-              title: Text(
-                leadersOnly
-                    ? 'No hay líderes que coincidan con esta búsqueda.'
-                    : 'Todavía no hay miembros.',
-              ),
+            AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: leadersOnly
+                  ? 'No hay líderes que coincidan con esta búsqueda.'
+                  : 'Todavía no hay miembros.',
+              onRetry: refresh,
             ),
           for (final item in visibleMembers)
             if (item is Map<String, dynamic>)
@@ -3476,9 +3480,12 @@ class _CommunityModerationPageState extends State<CommunityModerationPage> {
               onRetry: refresh,
             ),
           if (!loading && error == null && events.isEmpty)
-            const ListTile(
-              leading: Icon(Icons.history),
-              title: Text('Todavía no hay acciones de moderación.'),
+            const AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: 'Todavía no hay acciones de moderación.',
+              onRetry: _noop,
             ),
           for (final event in events)
             if (event is Map<String, dynamic>)
@@ -3865,7 +3872,13 @@ class _CommunityFeedbackInboxPageState
             ),
           ),
           if (!loading && error == null && entries.isEmpty)
-            ListTile(title: Text(emptyMessage())),
+            AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: emptyMessage(),
+              onRetry: refresh,
+            ),
           for (final entry in entries)
             if (entry is Map<String, dynamic>)
               Card(
@@ -3988,7 +4001,13 @@ class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
               onRetry: refresh,
             ),
           if (!loading && error == null && entries.isEmpty)
-            const ListTile(title: Text('Todavía no has enviado comentarios.')),
+            const AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: 'Todavía no has enviado comentarios.',
+              onRetry: _noop,
+            ),
           for (final entry in entries)
             if (entry is Map<String, dynamic>)
               Card(
@@ -4230,7 +4249,13 @@ class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
               onRetry: refresh,
             ),
           if (!loading && error == null && invites.isEmpty)
-            const ListTile(title: Text('Todavía no hay invitaciones.')),
+            const AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: 'Todavía no hay invitaciones.',
+              onRetry: _noop,
+            ),
           for (final invite in invites)
             if (invite is Map<String, dynamic>)
               Card(
@@ -4732,7 +4757,13 @@ class _SessionsPageState extends State<SessionsPage> {
               ),
             ),
           if (!loading && sessions.isEmpty && error == null)
-            const ListTile(title: Text('No hay sesiones activas.')),
+            const AsyncStateBanner(
+              loading: false,
+              error: null,
+              empty: true,
+              emptyMessage: 'No hay sesiones activas.',
+              onRetry: _noop,
+            ),
           for (final item in sessions)
             if (item is Map<String, dynamic>)
               Card(
