@@ -75,9 +75,13 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2300 | B203 | Rediseñar acceso y registro | Implementado, APK 58 compilada |
 | 2301 | B204 | Rediseñar salas y chats | Implementado, APK 58 compilada |
 | 2302 | B205 | Rediseñar comentarios y respuestas | Implementado, APK 58 compilada |
-| 2303 | B206 | Rediseñar miembros e invitaciones | Pendiente |
-| 2304 | B207 | Rediseñar moderación y feedback | Pendiente |
-| 2305 | B208 | Rediseñar cuenta y sesiones | Pendiente |
-| 2306 | B209 | Rediseñar actividad y salas propias | Pendiente |
+| 2303 | B206 | Rediseñar miembros e invitaciones | Implementado, APK 59 compilada |
+| 2304 | B207 | Rediseñar moderación y feedback | Implementado, APK 59 compilada |
+| 2305 | B208 | Rediseñar cuenta y sesiones | Implementado, APK 59 compilada |
+| 2306 | B209 | Rediseñar actividad y salas propias | Implementado, APK 60 compilada |
+| 2307 | B210 | Diseñar estados vacíos y errores | Implementado, APK 61 compilada |
+| 2308 | B211 | Rediseñar diálogos y paneles modales | Implementado, APK 62 compilada |
+| 2309 | B212 | Rediseñar invitaciones y feedback propio | Implementado, APK 63 compilada |
+| 2310 | B213 | Rediseñar creación de comunidades y publicaciones | Implementado, APK 64 compilada |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
