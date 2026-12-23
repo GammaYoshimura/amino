@@ -57,5 +57,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2282 | B185 | Gestionar y aceptar invitaciones en la app | Implementado |
 | 2283 | B186 | Abrir enlaces de invitación tras autenticarse | Implementado |
 | 2284 | B187 | Mejorar Explorar para descubrir comunidades con estados claros | Implementado |
+| 2285 | B188 | Limitar la restauración de sesión al iniciar | Implementado |
 
 Siguientes prioridades: identidad visual de comunidad, mejorar descubrimiento y pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
