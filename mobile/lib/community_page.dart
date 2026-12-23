@@ -3982,6 +3982,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   bool loading = false;
   String? joiningCommunityId;
   String sort = 'recent';
+  int searchRevision = 0;
 
   @override
   void initState() {
@@ -3990,21 +3991,33 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   Future<void> search() async {
+    final revision = ++searchRevision;
+    final requestedQuery = query.text;
+    final requestedSort = sort;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final found = await widget.api.discover(query.text, sort: sort);
-      if (mounted)
+      final found = await widget.api.discover(
+        requestedQuery,
+        sort: requestedSort,
+      );
+      if (mounted && revision == searchRevision)
         setState(() {
           results = found;
           loading = false;
         });
     } on AuthException catch (e) {
-      if (mounted)
+      if (mounted && revision == searchRevision)
         setState(() {
           error = e.message;
+          loading = false;
+        });
+    } on Object {
+      if (mounted && revision == searchRevision)
+        setState(() {
+          error = 'No se pudo cargar la búsqueda. Inténtalo otra vez.';
           loading = false;
         });
     }
@@ -4143,12 +4156,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
           child: TextField(
             controller: query,
             textInputAction: TextInputAction.search,
-            onSubmitted: (_) => search(),
+            onSubmitted: loading ? null : (_) => search(),
             decoration: InputDecoration(
               labelText: 'Buscar comunidades',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
-                onPressed: search,
+                onPressed: loading ? null : search,
                 icon: const Icon(Icons.arrow_forward),
               ),
             ),
