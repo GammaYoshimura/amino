@@ -65,7 +65,8 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2290 | B193 | Elegir orden reciente o popular al explorar | Implementado |
 | 2291 | B194 | Evitar respuestas obsoletas al buscar comunidades | Implementado |
 | 2292 | B195 | Filtrar el feed comunitario por categoría | Implementado |
-| 2293 | B196 | Añadir filtros de categoría al feed comunitario | Pendiente de compilación |
-| 2294 | B197 | Asignar versiones semver y build monotónico a APK | Pendiente de compilación |
+| 2293 | B196 | Añadir filtros de categoría al feed comunitario | Implementado, APK 54 compilada |
+| 2294 | B197 | Asignar versiones semver y build monotónico a APK | Implementado en APK 54 (0.2.0+54) |
+| 2295 | B198 | Rediseñar inicio y navegación con identidad visual propia | Implementado, APK 55 compilada |
 
-Siguientes prioridades: identidad visual de comunidad, mejorar descubrimiento y pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
+Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
