@@ -3171,64 +3171,81 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
             ),
           for (final item in visibleMembers)
             if (item is Map<String, dynamic>)
-              ListTile(
-                leading: CircleAvatar(
-                  child: Text(
-                    ((item['alias'] as String?) ??
-                            (item['display_name'] as String? ?? 'A'))
-                        .characters
-                        .first
-                        .toUpperCase(),
+              Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: item['role'] == 'leader'
+                        ? const Color(0xffffefcf)
+                        : const Color(0xffeee6ff),
+                    child: Text(
+                      ((item['alias'] as String?) ??
+                              (item['display_name'] as String? ?? 'A'))
+                          .characters
+                          .first
+                          .toUpperCase(),
+                      style: TextStyle(
+                        color: item['role'] == 'leader'
+                            ? const Color(0xffa45b00)
+                            : const Color(0xff6237d8),
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
-                ),
-                title: Text(
-                  item['alias'] as String? ??
-                      item['display_name'] as String? ??
-                      'Miembro',
-                ),
-                subtitle: Text(item['role'] == 'leader' ? 'Líder' : 'Miembro'),
-                trailing: item['can_manage'] == true && item['is_owner'] != true
-                    ? PopupMenuButton<String>(
-                        tooltip: 'Gestionar miembro',
-                        onSelected: loading
-                            ? null
-                            : (action) => switch (action) {
-                                'leader' => appointLeader(item),
-                                'remove' => removeMember(item),
-                                'transfer' => transferOwnership(item),
-                                _ => revokeLeader(item),
-                              },
-                        itemBuilder: (context) => item['role'] == 'leader'
-                            ? const [
-                                PopupMenuItem(
-                                  value: 'transfer',
-                                  child: Text('Transferir propiedad'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'revoke',
-                                  child: Text('Quitar rol de líder'),
-                                ),
-                              ]
-                            : const [
-                                PopupMenuItem(
-                                  value: 'leader',
-                                  child: Text('Nombrar líder'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'remove',
-                                  child: Text('Quitar miembro'),
-                                ),
-                              ],
-                      )
-                    : const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  aminoRoute(
-                    '/communities/profile',
-                    CommunityProfilePage(
-                      api: widget.api,
-                      communityId: widget.communityId,
-                      accountId: item['account_id'] as String,
+                  title: Text(
+                    item['alias'] as String? ??
+                        item['display_name'] as String? ??
+                        'Miembro',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    item['role'] == 'leader'
+                        ? 'Líder de la comunidad'
+                        : 'Miembro',
+                  ),
+                  trailing:
+                      item['can_manage'] == true && item['is_owner'] != true
+                      ? PopupMenuButton<String>(
+                          tooltip: 'Gestionar miembro',
+                          onSelected: loading
+                              ? null
+                              : (action) => switch (action) {
+                                  'leader' => appointLeader(item),
+                                  'remove' => removeMember(item),
+                                  'transfer' => transferOwnership(item),
+                                  _ => revokeLeader(item),
+                                },
+                          itemBuilder: (context) => item['role'] == 'leader'
+                              ? const [
+                                  PopupMenuItem(
+                                    value: 'transfer',
+                                    child: Text('Transferir propiedad'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'revoke',
+                                    child: Text('Quitar rol de líder'),
+                                  ),
+                                ]
+                              : const [
+                                  PopupMenuItem(
+                                    value: 'leader',
+                                    child: Text('Nombrar líder'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text('Quitar miembro'),
+                                  ),
+                                ],
+                        )
+                      : const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(
+                    context,
+                    aminoRoute(
+                      '/communities/profile',
+                      CommunityProfilePage(
+                        api: widget.api,
+                        communityId: widget.communityId,
+                        accountId: item['account_id'] as String,
+                      ),
                     ),
                   ),
                 ),
@@ -3318,18 +3335,25 @@ class _CommunityModerationPageState extends State<CommunityModerationPage> {
             ),
           for (final event in events)
             if (event is Map<String, dynamic>)
-              ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.admin_panel_settings_outlined),
-                ),
-                title: Text(
-                  '${event['actor_name'] as String? ?? 'Líder'} ${actionLabel(event['action'] as String? ?? '')} ${event['target_name'] as String? ?? 'miembro'}',
-                ),
-                subtitle: Text(
-                  DateTime.tryParse(
-                        event['created_at'] as String? ?? '',
-                      )?.toLocal().toString() ??
-                      '',
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xffffefcf),
+                    child: Icon(
+                      Icons.admin_panel_settings_rounded,
+                      color: Color(0xffa45b00),
+                    ),
+                  ),
+                  title: Text(
+                    '${event['actor_name'] as String? ?? 'Líder'} ${actionLabel(event['action'] as String? ?? '')} ${event['target_name'] as String? ?? 'miembro'}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    DateTime.tryParse(
+                          event['created_at'] as String? ?? '',
+                        )?.toLocal().toString() ??
+                        '',
+                  ),
                 ),
               ),
         ],
@@ -3697,47 +3721,49 @@ class _CommunityFeedbackInboxPageState
             ListTile(title: Text(emptyMessage())),
           for (final entry in entries)
             if (entry is Map<String, dynamic>)
-              ListTile(
-                leading: const Icon(Icons.feedback_outlined),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug'
-                          ? 'Problema'
+              Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xffeee6ff),
+                    child: Icon(
+                      entry['category'] == 'bug'
+                          ? Icons.bug_report_rounded
                           : entry['category'] == 'idea'
-                          ? 'Idea'
-                          : 'Otro'}',
+                          ? Icons.lightbulb_rounded
+                          : Icons.chat_bubble_rounded,
+                      color: const Color(0xff6237d8),
                     ),
-                    const SizedBox(height: Spacing.small),
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(
-                        statusLabel(entry['status'] as String? ?? 'new'),
+                  ),
+                  title: Text(
+                    '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug'
+                        ? 'Problema'
+                        : entry['category'] == 'idea'
+                        ? 'Idea'
+                        : 'Otro'}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    '${entry['body'] as String? ?? ''}\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
+                  ),
+                  isThreeLine: true,
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Actualizar estado',
+                    onSelected: updating
+                        ? null
+                        : (status) =>
+                              updateStatus(entry['id'] as String, status),
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'new', child: Text('Marcar nuevo')),
+                      PopupMenuItem(
+                        value: 'reviewed',
+                        child: Text('Marcar revisado'),
                       ),
-                    ),
-                  ],
-                ),
-                subtitle: Text(
-                  '${entry['body'] as String? ?? ''}\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
-                ),
-                isThreeLine: true,
-                trailing: PopupMenuButton<String>(
-                  tooltip: 'Actualizar estado',
-                  onSelected: updating
-                      ? null
-                      : (status) => updateStatus(entry['id'] as String, status),
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'new', child: Text('Marcar nuevo')),
-                    PopupMenuItem(
-                      value: 'reviewed',
-                      child: Text('Marcar revisado'),
-                    ),
-                    PopupMenuItem(
-                      value: 'resolved',
-                      child: Text('Marcar resuelto'),
-                    ),
-                  ],
+                      PopupMenuItem(
+                        value: 'resolved',
+                        child: Text('Marcar resuelto'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
         ],
@@ -4023,23 +4049,38 @@ class _CommunityInvitesPageState extends State<CommunityInvitesPage> {
             const ListTile(title: Text('Todavía no hay invitaciones.')),
           for (final invite in invites)
             if (invite is Map<String, dynamic>)
-              ListTile(
-                leading: const Icon(Icons.link_outlined),
-                title: Text(
-                  invite['revoked_at'] == null
-                      ? 'Invitación activa'
-                      : 'Invitación revocada',
+              Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: invite['revoked_at'] == null
+                        ? const Color(0xffe6f7ee)
+                        : const Color(0xfff0edf3),
+                    child: Icon(
+                      invite['revoked_at'] == null
+                          ? Icons.link_rounded
+                          : Icons.link_off_rounded,
+                      color: invite['revoked_at'] == null
+                          ? const Color(0xff198754)
+                          : Colors.grey,
+                    ),
+                  ),
+                  title: Text(
+                    invite['revoked_at'] == null
+                        ? 'Invitación activa'
+                        : 'Invitación revocada',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    '${invite['used_count']} de ${invite['max_uses']} usos · Caduca ${DateTime.tryParse(invite['expires_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
+                  ),
+                  trailing: invite['revoked_at'] == null
+                      ? IconButton(
+                          tooltip: 'Revocar invitación',
+                          onPressed: () => revokeInvite(invite['id'] as String),
+                          icon: const Icon(Icons.link_off_outlined),
+                        )
+                      : null,
                 ),
-                subtitle: Text(
-                  '${invite['used_count']} de ${invite['max_uses']} usos · Caduca ${DateTime.tryParse(invite['expires_at'] as String? ?? '')?.toLocal().toString() ?? ''}',
-                ),
-                trailing: invite['revoked_at'] == null
-                    ? IconButton(
-                        tooltip: 'Revocar invitación',
-                        onPressed: () => revokeInvite(invite['id'] as String),
-                        icon: const Icon(Icons.link_off_outlined),
-                      )
-                    : null,
               ),
         ],
       ),
@@ -4440,26 +4481,44 @@ class _SessionsPageState extends State<SessionsPage> {
             const ListTile(title: Text('No hay sesiones activas.')),
           for (final item in sessions)
             if (item is Map<String, dynamic>)
-              ListTile(
-                leading: const Icon(Icons.devices_outlined),
-                title: Text(
-                  '${item['device'] ?? 'Dispositivo'}${item['current'] == true ? ' · Este dispositivo' : ''}',
+              Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: item['current'] == true
+                        ? const Color(0xffe6f7ee)
+                        : const Color(0xffeee6ff),
+                    child: Icon(
+                      Icons.devices_rounded,
+                      color: item['current'] == true
+                          ? const Color(0xff198754)
+                          : const Color(0xff6237d8),
+                    ),
+                  ),
+                  title: Text(
+                    '${item['device'] ?? 'Dispositivo'}${item['current'] == true ? ' · Este dispositivo' : ''}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text('Inicio: ${sessionDate(item['created_at'])}'),
+                  trailing: item['current'] == true
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xff198754),
+                        )
+                      : IconButton(
+                          tooltip: 'Cerrar esta sesión',
+                          onPressed: revoking == null
+                              ? () => revoke(item)
+                              : null,
+                          icon: revoking == item['id']
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.logout),
+                        ),
                 ),
-                subtitle: Text('Inicio: ${sessionDate(item['created_at'])}'),
-                trailing: item['current'] == true
-                    ? const Icon(Icons.check_circle_outline)
-                    : IconButton(
-                        tooltip: 'Cerrar esta sesión',
-                        onPressed: revoking == null ? () => revoke(item) : null,
-                        icon: revoking == item['id']
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.logout),
-                      ),
               ),
         ],
       ),
