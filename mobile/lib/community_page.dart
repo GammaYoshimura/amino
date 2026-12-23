@@ -13,6 +13,51 @@ dynamic value(Map<String, dynamic> item, String key) =>
 
 void _noop() {}
 
+class AminoAvatar extends StatelessWidget {
+  const AminoAvatar({
+    super.key,
+    required this.label,
+    this.radius = 20,
+    this.color,
+  });
+  final String label;
+  final double radius;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    const palette = [
+      Color(0xff7146de),
+      Color(0xffe45d88),
+      Color(0xff168c83),
+      Color(0xffdf8b32),
+      Color(0xff3983cf),
+      Color(0xff9a5caf),
+    ];
+    final trimmed = label.trim();
+    final stableHash = trimmed.codeUnits.fold<int>(
+      17,
+      (hash, unit) => hash * 31 + unit,
+    );
+    final background = color ?? palette[stableHash.abs() % palette.length];
+    final initial = trimmed.isEmpty
+        ? 'A'
+        : trimmed.characters.first.toUpperCase();
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: background,
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w900,
+          fontSize: radius * .9,
+        ),
+      ),
+    );
+  }
+}
+
 Route<void> aminoRoute(String name, Widget page) => MaterialPageRoute<void>(
   settings: RouteSettings(name: name),
   maintainState: true,
@@ -766,20 +811,12 @@ class _HomePageState extends State<HomePage> {
                           padding: const EdgeInsets.all(14),
                           child: Row(
                             children: [
-                              CircleAvatar(
+                              AminoAvatar(
+                                label:
+                                    value(item, 'name') as String? ??
+                                    'Comunidad',
                                 radius: 27,
-                                backgroundColor: Color(
-                                  int.tryParse(
-                                        'FF${((value(item, 'accent_color') as String?) ?? '#6750A4').replaceFirst('#', '')}',
-                                        radix: 16,
-                                      ) ??
-                                      0xFF6750A4,
-                                ),
-                                child: const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  color: Colors.white,
-                                  size: 23,
-                                ),
+                                color: communityColorFor(item),
                               ),
                               const SizedBox(width: 13),
                               Expanded(
@@ -1025,14 +1062,12 @@ class _RecentPageState extends State<RecentPage> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
+                          AminoAvatar(
+                            label:
+                                value(item, 'community_name') as String? ??
+                                'Comunidad',
                             radius: 17,
-                            backgroundColor: const Color(0xffeee6ff),
-                            child: Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 17,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
+                            color: communityColorFor(item),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -2136,16 +2171,10 @@ class _FeedPageState extends State<FeedPage> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
+                          AminoAvatar(
+                            label:
+                                value(post, 'author') as String? ?? 'Miembro',
                             radius: 19,
-                            backgroundColor: communityColor.withValues(
-                              alpha: .14,
-                            ),
-                            child: Icon(
-                              Icons.person_rounded,
-                              color: communityColor,
-                              size: 20,
-                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -2930,14 +2959,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircleAvatar(
+                          AminoAvatar(
+                            label:
+                                value(item, 'author') as String? ?? 'Usuario',
                             radius: 12,
-                            backgroundColor: const Color(0xffeee6ff),
-                            child: Icon(
-                              Icons.person_rounded,
-                              size: 14,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
                           ),
                           const SizedBox(width: 7),
                           Text(
@@ -3324,23 +3349,15 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
             if (item is Map<String, dynamic>)
               Card(
                 child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: item['role'] == 'leader'
-                        ? const Color(0xffffefcf)
-                        : const Color(0xffeee6ff),
-                    child: Text(
-                      ((item['alias'] as String?) ??
-                              (item['display_name'] as String? ?? 'A'))
-                          .characters
-                          .first
-                          .toUpperCase(),
-                      style: TextStyle(
-                        color: item['role'] == 'leader'
-                            ? const Color(0xffa45b00)
-                            : const Color(0xff6237d8),
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                  leading: AminoAvatar(
+                    label:
+                        item['alias'] as String? ??
+                        item['display_name'] as String? ??
+                        'Miembro',
+                    radius: 21,
+                    color: item['role'] == 'leader'
+                        ? const Color(0xffc58330)
+                        : null,
                   ),
                   title: Text(
                     item['alias'] as String? ??
@@ -3883,16 +3900,9 @@ class _CommunityFeedbackInboxPageState
             if (entry is Map<String, dynamic>)
               Card(
                 child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xffeee6ff),
-                    child: Icon(
-                      entry['category'] == 'bug'
-                          ? Icons.bug_report_rounded
-                          : entry['category'] == 'idea'
-                          ? Icons.lightbulb_rounded
-                          : Icons.chat_bubble_rounded,
-                      color: const Color(0xff6237d8),
-                    ),
+                  leading: AminoAvatar(
+                    label: entry['display_name'] as String? ?? 'Miembro',
+                    radius: 21,
                   ),
                   title: Text(
                     '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug'
@@ -4018,17 +4028,7 @@ class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            backgroundColor: const Color(0xffeee6ff),
-                            child: Icon(
-                              entry['category'] == 'bug'
-                                  ? Icons.bug_report_rounded
-                                  : entry['category'] == 'idea'
-                                  ? Icons.lightbulb_rounded
-                                  : Icons.chat_bubble_rounded,
-                              color: const Color(0xff6237d8),
-                            ),
-                          ),
+                          AminoAvatar(label: 'Tú', radius: 21),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -4582,22 +4582,13 @@ class _CommunityProfilePageState extends State<CommunityProfilePage> {
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
                 child: Column(
                   children: [
-                    CircleAvatar(
+                    AminoAvatar(
+                      label:
+                          profile?['alias'] as String? ??
+                          profile?['display_name'] as String? ??
+                          'Miembro',
                       radius: 42,
-                      backgroundColor: Colors.white.withValues(alpha: .2),
-                      child: Text(
-                        ((profile?['alias'] as String?) ??
-                                (profile?['display_name'] as String?) ??
-                                'A')
-                            .characters
-                            .first
-                            .toUpperCase(),
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                            ),
-                      ),
+                      color: const Color(0xffb992ff),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -4961,14 +4952,10 @@ class _CommentsPageState extends State<CommentsPage> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CircleAvatar(
+                            AminoAvatar(
+                              label:
+                                  value(item, 'author') as String? ?? 'Miembro',
                               radius: 18,
-                              backgroundColor: const Color(0xffeee6ff),
-                              child: Icon(
-                                Icons.person_rounded,
-                                color: Theme.of(context).colorScheme.primary,
-                                size: 20,
-                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -5474,16 +5461,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
                               ),
                               child: Row(
                                 children: [
-                                  CircleAvatar(
+                                  AminoAvatar(
+                                    label:
+                                        value(item, 'name') as String? ??
+                                        'Comunidad',
                                     radius: 25,
-                                    backgroundColor: Colors.white.withValues(
-                                      alpha: .2,
-                                    ),
-                                    child: const Icon(
-                                      Icons.auto_awesome_rounded,
-                                      color: Colors.white,
-                                      size: 25,
-                                    ),
+                                    color: communityColorFor(item),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
