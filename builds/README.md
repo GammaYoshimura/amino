@@ -1,5 +1,9 @@
 # APKs de prueba
 
+**APK 73 · versión 0.3.18 · build 73.** Archivo: `amino-community-73.apk` (ARM64). La barra lateral muestra el perfil editable, destinos principales y accesos directos a las comunidades propias.
+
+SHA-256: `715880A59D0B30C7CE237CD78EFE3FCBEE760580838F03653ECC16D173F9179F`.
+
 **APK 72 · versión 0.3.17 · build 72.** Archivo: `amino-community-72.apk` (ARM64). La aplicación apunta a `https://amino.albertosolar.me`. Sustituye los modales de crear comunidad y publicar por pantallas completas con campos amplios, privacidad clara y una acción fija para guardar. Incluye la paleta comunitaria y su vista previa.
 
 `amino-community-72.apk` se compiló con `flutter build apk --release --target-platform android-arm64` y firma local de depuración para instalar pruebas. Las pruebas en dispositivos se dejan al usuario. Consulta [VERSIONING.md](VERSIONING.md) para la política de versiones.
