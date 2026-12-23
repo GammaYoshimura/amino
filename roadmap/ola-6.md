@@ -86,5 +86,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2311 | B214 | Unificar estados restantes de comunidad y cuenta | Implementado, APK 65 compilada |
 | 2312 | B215 | Rediseñar la ficha previa de comunidad | Implementado, APK 66 compilada |
 | 2313 | B216 | Unificar avatares visuales de miembros y comunidades | Implementado, APK 67 compilada |
+| 2314 | B217 | Dar protagonismo a la barra lateral | Implementado, APK 68 compilada |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
