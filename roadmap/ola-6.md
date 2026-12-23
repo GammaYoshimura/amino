@@ -72,5 +72,12 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2297 | B200 | Rediseñar perfiles de miembros | Implementado, APK 57 compilada |
 | 2298 | B201 | Rediseñar visualmente Explorar | Implementado, APK 57 compilada |
 | 2299 | B202 | Añadir barra lateral de Amino | Implementado, APK 57 compilada |
+| 2300 | B203 | Rediseñar acceso y registro | Implementado, APK 58 compilada |
+| 2301 | B204 | Rediseñar salas y chats | Implementado, APK 58 compilada |
+| 2302 | B205 | Rediseñar comentarios y respuestas | Implementado, APK 58 compilada |
+| 2303 | B206 | Rediseñar miembros e invitaciones | Pendiente |
+| 2304 | B207 | Rediseñar moderación y feedback | Pendiente |
+| 2305 | B208 | Rediseñar cuenta y sesiones | Pendiente |
+| 2306 | B209 | Rediseñar actividad y salas propias | Pendiente |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
