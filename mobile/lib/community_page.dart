@@ -41,7 +41,7 @@ class _HomePageState extends State<HomePage> {
   String? pendingCommunityLeave;
   String? dailyError;
   late String displayName;
-  int selectedTab = 2;
+  int selectedTab = 0;
   @override
   void initState() {
     super.initState();
@@ -341,11 +341,31 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(switch (selectedTab) {
-        0 => 'Mis comunidades',
-        1 => 'Explorar',
-        _ => 'Inicio',
-      }),
+      title: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xff7546eb), Color(0xffff6b75)],
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.bubble_chart_rounded,
+              color: Colors.white,
+              size: 23,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(switch (selectedTab) {
+            0 => 'Comunidades',
+            1 => 'Explorar',
+            _ => 'Actividad',
+          }),
+        ],
+      ),
       actions: [
         IconButton(
           tooltip: 'Mis salas',
@@ -393,27 +413,109 @@ class _HomePageState extends State<HomePage> {
               100,
             ),
             children: [
+              const SizedBox(height: 8),
               Text(
-                'Hola, $displayName',
-                style: Theme.of(context).textTheme.titleMedium,
+                'TU RINCÓN EN AMINO',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: const Color(0xff7954cc),
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                ),
               ),
-              const SizedBox(height: Spacing.medium),
+              const SizedBox(height: 6),
+              Text(
+                'Hola, $displayName 👋',
+                style: Theme.of(
+                  context,
+                ).textTheme.headlineMedium?.copyWith(fontSize: 27),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Tu gente y tus pasiones, todo en un mismo lugar.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 22),
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(Spacing.medium),
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xff6139d4), Color(0xff9164f2)],
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Actividad diaria',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .18),
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: const Icon(
+                              Icons.local_fire_department_rounded,
+                              color: Color(0xffffd477),
+                              size: 25,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Tu racha Amino',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                                Text(
+                                  'Un pequeño hola cada día suma',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Colors.white.withValues(
+                                          alpha: .82,
+                                        ),
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: Spacing.small),
-                      if (dailyLoading) const LinearProgressIndicator(),
-                      if (dailyError != null) Text(dailyError!),
-                      if (daily != null) ...[
+                      if (dailyLoading) ...[
+                        const SizedBox(height: 14),
+                        const LinearProgressIndicator(
+                          color: Colors.white,
+                          backgroundColor: Color(0x447fffff),
+                        ),
+                      ],
+                      if (dailyError != null) ...[
+                        const SizedBox(height: 8),
                         Text(
-                          'Racha actual: ${value(daily!, 'streak') ?? 0} días',
+                          dailyError!,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ],
+                      if (daily != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          '${value(daily!, 'streak') ?? 0} días seguidos',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                              ),
                         ),
                         if ((value(daily!, 'achievements') as List<dynamic>? ??
                                 [])
@@ -422,8 +524,8 @@ class _HomePageState extends State<HomePage> {
                             avatar: Icon(Icons.emoji_events_outlined),
                             label: Text('Logro: 7 días seguidos'),
                           ),
-                        const SizedBox(height: Spacing.small),
-                        FilledButton.icon(
+                        const SizedBox(height: 10),
+                        FilledButton.tonalIcon(
                           onPressed:
                               claiming || value(daily!, 'checked_in') == true
                               ? null
@@ -437,8 +539,12 @@ class _HomePageState extends State<HomePage> {
                             claiming
                                 ? 'Guardando…'
                                 : value(daily!, 'checked_in') == true
-                                ? 'Visita de hoy registrada'
-                                : 'Registrar visita de hoy',
+                                ? 'Ya pasaste por aquí hoy'
+                                : 'Pasar a saludar',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xff5631bf),
                           ),
                         ),
                       ],
@@ -455,45 +561,113 @@ class _HomePageState extends State<HomePage> {
                     'Todavía no tienes comunidades. Crea una para empezar.',
                 onRetry: retryCommunityLeave,
               ),
+              if (!loading && communities.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'TUS COMUNIDADES',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               for (final item in communities)
                 if (item is Map<String, dynamic>)
-                  Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: Color(
-                          int.tryParse(
-                                'FF${((value(item, 'accent_color') as String?) ?? '#6750A4').replaceFirst('#', '')}',
-                                radix: 16,
-                              ) ??
-                              0xFF6750A4,
-                        ),
-                        child: const Icon(Icons.people, color: Colors.white),
-                      ),
-                      title: Text(
-                        value(item, 'name') as String? ?? 'Comunidad',
-                      ),
-                      subtitle: Text(
-                        'amino/${value(item, 'slug') as String? ?? ''}${((value(item, 'description') as String?) ?? '').isEmpty ? '' : '\n${value(item, 'description')}'}',
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (action) {
-                          if (action == 'leave') leaveCommunity(item);
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'leave',
-                            child: Text('Salir de la comunidad'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () => Navigator.push(
+                          context,
+                          aminoRoute(
+                            '/communities/feed',
+                            FeedPage(
+                              api: widget.api,
+                              community: item,
+                              currentAccountId:
+                                  widget.identity['ID'] as String?,
+                            ),
                           ),
-                        ],
-                      ),
-                      onTap: () => Navigator.push(
-                        context,
-                        aminoRoute(
-                          '/communities/feed',
-                          FeedPage(
-                            api: widget.api,
-                            community: item,
-                            currentAccountId: widget.identity['ID'] as String?,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 27,
+                                backgroundColor: Color(
+                                  int.tryParse(
+                                        'FF${((value(item, 'accent_color') as String?) ?? '#6750A4').replaceFirst('#', '')}',
+                                        radix: 16,
+                                      ) ??
+                                      0xFF6750A4,
+                                ),
+                                child: const Icon(
+                                  Icons.auto_awesome_rounded,
+                                  color: Colors.white,
+                                  size: 23,
+                                ),
+                              ),
+                              const SizedBox(width: 13),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      value(item, 'name') as String? ??
+                                          'Comunidad',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'amino/${value(item, 'slug') as String? ?? ''}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    if (((value(item, 'description')
+                                                as String?) ??
+                                            '')
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        value(item, 'description') as String,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                onSelected: (action) {
+                                  if (action == 'leave') leaveCommunity(item);
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'leave',
+                                    child: Text('Salir de la comunidad'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -525,7 +699,11 @@ class _HomePageState extends State<HomePage> {
           icon: Icon(Icons.explore_outlined),
           label: 'Explorar',
         ),
-        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Inicio'),
+        NavigationDestination(
+          icon: Icon(Icons.dynamic_feed_outlined),
+          selectedIcon: Icon(Icons.dynamic_feed_rounded),
+          label: 'Actividad',
+        ),
       ],
     ),
   );
