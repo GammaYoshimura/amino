@@ -1567,6 +1567,19 @@ class _FeedPageState extends State<FeedPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if ((value(post, 'category') as String? ?? 'general') !=
+                          'general')
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Chip(
+                            label: Text(
+                              communityPostCategoryLabel(
+                                value(post, 'category') as String? ?? 'general',
+                              ),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
                       Text(
                         value(post, 'title') as String? ?? '',
                         style: Theme.of(context).textTheme.titleLarge,
@@ -3079,19 +3092,6 @@ class _CommunityFeedbackInboxPageState
                 title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if ((value(post, 'category') as String? ?? 'general') !=
-                        'general')
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Chip(
-                          label: Text(
-                            communityPostCategoryLabel(
-                              value(post, 'category') as String? ?? 'general',
-                            ),
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
                     Text(
                       '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug'
                           ? 'Problema'
