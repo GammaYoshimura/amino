@@ -5184,50 +5184,148 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: communityColorFor(item),
-                        child: const Icon(
-                          Icons.people_outline,
-                          color: Colors.white,
-                          size: 28,
-                        ),
+                  Container(
+                    padding: const EdgeInsets.all(19),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          communityColorFor(item),
+                          Color.lerp(
+                            communityColorFor(item),
+                            const Color(0xff211536),
+                            .22,
+                          )!,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      const SizedBox(width: Spacing.medium),
-                      Expanded(
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .2),
+                                borderRadius: BorderRadius.circular(17),
+                              ),
+                              child: const Icon(
+                                Icons.auto_awesome_rounded,
+                                color: Colors.white,
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    style: Theme.of(sheetContext)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                  ),
+                                  Text(
+                                    'amino/$slug',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: .82,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        Text(
+                          description.isEmpty
+                              ? 'Esta comunidad aún no tiene descripción.'
+                              : description,
+                          style: Theme.of(sheetContext).textTheme.bodyMedium
+                              ?.copyWith(color: Colors.white, height: 1.4),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.people_alt_rounded,
+                              size: 18,
+                              color: Colors.white.withValues(alpha: .9),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '$members miembros',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Icon(
+                              Icons.public_rounded,
+                              size: 17,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
+                            const Text(
+                              'Pública',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (rules.isNotEmpty) ...[
+                    const SizedBox(height: Spacing.medium),
+                    Card(
+                      color: communityColorFor(item).withValues(alpha: .08),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.rule_rounded,
+                                  color: communityColorFor(item),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Reglas de la comunidad',
+                                  style: Theme.of(sheetContext)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w900),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
                             Text(
-                              name,
+                              rules,
                               style: Theme.of(
                                 sheetContext,
-                              ).textTheme.titleLarge,
+                              ).textTheme.bodyMedium?.copyWith(height: 1.4),
                             ),
-                            Text('amino/$slug'),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: Spacing.medium),
-                  Text(
-                    description.isEmpty
-                        ? 'Esta comunidad aún no tiene descripción.'
-                        : description,
-                  ),
-                  const SizedBox(height: Spacing.small),
-                  Text('$members miembros · Comunidad pública'),
-                  if (rules.isNotEmpty) ...[
-                    const SizedBox(height: Spacing.medium),
-                    Text(
-                      'Reglas',
-                      style: Theme.of(sheetContext).textTheme.titleSmall,
                     ),
-                    const SizedBox(height: 4),
-                    Text(rules),
                   ],
                   const SizedBox(height: Spacing.large),
                   FilledButton.icon(
