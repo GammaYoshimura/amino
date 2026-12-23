@@ -3981,6 +3981,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   String? error;
   bool loading = false;
   String? joiningCommunityId;
+  String sort = 'recent';
 
   @override
   void initState() {
@@ -3994,7 +3995,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       error = null;
     });
     try {
-      final found = await widget.api.discover(query.text);
+      final found = await widget.api.discover(query.text, sort: sort);
       if (mounted)
         setState(() {
           results = found;
@@ -4150,6 +4151,38 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 onPressed: search,
                 icon: const Icon(Icons.arrow_forward),
               ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.medium,
+            0,
+            Spacing.medium,
+            Spacing.small,
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                  value: 'recent',
+                  label: Text('Recientes'),
+                  icon: Icon(Icons.schedule),
+                ),
+                ButtonSegment(
+                  value: 'popular',
+                  label: Text('Más miembros'),
+                  icon: Icon(Icons.people_outline),
+                ),
+              ],
+              selected: {sort},
+              onSelectionChanged: loading
+                  ? null
+                  : (selected) {
+                      setState(() => sort = selected.first);
+                      search();
+                    },
             ),
           ),
         ),
