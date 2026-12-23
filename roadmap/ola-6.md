@@ -66,5 +66,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2291 | B194 | Evitar respuestas obsoletas al buscar comunidades | Implementado |
 | 2292 | B195 | Filtrar el feed comunitario por categoría | Implementado |
 | 2293 | B196 | Añadir filtros de categoría al feed comunitario | Pendiente de compilación |
+| 2294 | B197 | Asignar versiones semver y build monotónico a APK | Pendiente de compilación |
 
 Siguientes prioridades: identidad visual de comunidad, mejorar descubrimiento y pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
