@@ -1,7 +1,7 @@
 # APKs de prueba
 
-Instala la versión ARM64 reciente con `adb install -r amino-community-52.apk`.
+Instala la versión ARM64 reciente con `adb install -r amino-community-53.apk`.
 
-La aplicación apunta a `https://amino.albertosolar.me`. La versión 52 añade a Explorar el orden «Recientes» o «Más miembros». La ficha previa a unirse muestra nombre, dirección, descripción, reglas y miembros. También bloquea solicitudes duplicadas y conserva la salida del splash ante fallos de red o sesión.
+La aplicación apunta a `https://amino.albertosolar.me`. La versión 53 mantiene Explorar ordenado por recientes o miembros, la ficha con descripción y reglas antes de unirse, y evita solicitudes duplicadas. Las búsquedas rápidas no permiten que una respuesta vieja reemplace la actual; los errores inesperados muestran un reintento.
 
-`amino-community-52.apk` se compiló con `flutter build apk --release` y firma local de depuración para instalar pruebas. Las pruebas en dispositivos se dejan al usuario. Los APK se conservan por versión.
+`amino-community-53.apk` se compiló con `flutter build apk --release` y firma local de depuración para instalar pruebas. Las pruebas en dispositivos se dejan al usuario. Los APK se conservan por versión.
