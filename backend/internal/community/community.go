@@ -994,6 +994,11 @@ func (s *Service) member(ctx context.Context, c, u string) bool {
 	return s.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE community_id=$1::uuid AND account_id=$2::uuid)", c, u).Scan(&ok) == nil && ok
 }
 func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	if category != "" && !map[string]bool{"general": true, "pregunta": true, "anuncio": true, "guia": true}[category] {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
 	if !s.member(ctx, r.PathValue("id"), auth.Current(r).ID) {
@@ -1004,7 +1009,7 @@ func (s *Service) feed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", 503)
 		return
 	}
-	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version,p.category,(SELECT count(*)::int FROM post_likes l WHERE l.post_id=p.id),EXISTS(SELECT 1 FROM post_likes mine WHERE mine.post_id=p.id AND mine.account_id=$2::uuid) FROM posts p JOIN accounts a ON a.id=p.author_id JOIN memberships me ON me.community_id=p.community_id AND me.account_id=$2::uuid WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"), auth.Current(r).ID)
+	rows, e := s.DB.Query(ctx, "SELECT p.id,p.title,p.body,p.created_at,a.display_name,p.author_id,p.version,p.category,(SELECT count(*)::int FROM post_likes l WHERE l.post_id=p.id),EXISTS(SELECT 1 FROM post_likes mine WHERE mine.post_id=p.id AND mine.account_id=$2::uuid) FROM posts p JOIN accounts a ON a.id=p.author_id JOIN memberships me ON me.community_id=p.community_id AND me.account_id=$2::uuid WHERE p.community_id=$1::uuid AND p.deleted_at IS NULL AND ($3='' OR p.category=$3) ORDER BY p.created_at DESC,p.id DESC LIMIT 50", r.PathValue("id"), auth.Current(r).ID, category)
 	if e != nil {
 		http.Error(w, "unavailable", 503)
 		return
