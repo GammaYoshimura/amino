@@ -3941,19 +3941,56 @@ class _MyCommunityFeedbackPageState extends State<MyCommunityFeedbackPage> {
             const ListTile(title: Text('Todavía no has enviado comentarios.')),
           for (final entry in entries)
             if (entry is Map<String, dynamic>)
-              ListTile(
-                leading: const Icon(Icons.feedback_outlined),
-                title: Text(
-                  '${entry['category'] == 'bug'
-                      ? 'Problema'
-                      : entry['category'] == 'idea'
-                      ? 'Idea'
-                      : 'Otro'} · ${statusLabel(entry['status'] as String? ?? 'new')}',
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: const Color(0xffeee6ff),
+                            child: Icon(
+                              entry['category'] == 'bug'
+                                  ? Icons.bug_report_rounded
+                                  : entry['category'] == 'idea'
+                                  ? Icons.lightbulb_rounded
+                                  : Icons.chat_bubble_rounded,
+                              color: const Color(0xff6237d8),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${entry['category'] == 'bug'
+                                  ? 'Problema'
+                                  : entry['category'] == 'idea'
+                                  ? 'Idea'
+                                  : 'Otro'} · ${statusLabel(entry['status'] as String? ?? 'new')}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        entry['body'] as String? ?? '',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(height: 1.4),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}${entry['reviewer_name'] == null ? '' : ' · Revisado por ${entry['reviewer_name']}'}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                subtitle: Text(
-                  '${entry['body'] as String? ?? ''}\\n${DateTime.tryParse(entry['created_at'] as String? ?? '')?.toLocal().toString() ?? ''}${entry['reviewer_name'] == null ? '' : '\\nRevisado por ${entry['reviewer_name']}'}',
-                ),
-                isThreeLine: true,
               ),
         ],
       ),
@@ -4286,23 +4323,93 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         : ListView(
             padding: const EdgeInsets.all(Spacing.large),
             children: [
-              Icon(
-                Icons.groups_2_outlined,
-                size: 60,
-                color: Theme.of(context).colorScheme.primary,
+              Container(
+                padding: const EdgeInsets.all(23),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xff6237d8), Color(0xfff07898)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.all(Radius.circular(30)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .18),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Icon(
+                        Icons.group_add_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(height: 17),
+                    Text(
+                      'Te invitaron a una comunidad',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: .85),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      community?['name'] as String? ?? 'Comunidad',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: Spacing.medium),
-              Text(
-                community?['name'] as String? ?? 'Comunidad',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: Spacing.small),
-              Text(community?['description'] as String? ?? ''),
-              const SizedBox(height: Spacing.medium),
-              Text(
-                community?['visibility'] == 'private'
-                    ? 'Comunidad privada · tienes invitación'
-                    : 'Comunidad pública',
+              const SizedBox(height: 15),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Conoce tu nuevo espacio',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 9),
+                      Text(
+                        (community?['description'] as String?)
+                                    ?.trim()
+                                    .isNotEmpty ==
+                                true
+                            ? community!['description'] as String
+                            : 'Aquí podrás conocer a personas que comparten tus intereses.',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(height: 1.4),
+                      ),
+                      const SizedBox(height: 12),
+                      Chip(
+                        avatar: Icon(
+                          community?['visibility'] == 'private'
+                              ? Icons.lock_rounded
+                              : Icons.public_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          community?['visibility'] == 'private'
+                              ? 'Comunidad privada · tienes invitación'
+                              : 'Comunidad pública',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: Spacing.large),
               FilledButton.icon(
