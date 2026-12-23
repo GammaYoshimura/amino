@@ -2338,17 +2338,58 @@ class _ChatsPageState extends State<ChatsPage> {
           for (final item in chats)
             if (item is Map<String, dynamic>)
               Card(
-                child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.forum)),
-                  title: Text(value(item, 'name') as String? ?? 'Sala'),
-                  subtitle: Text(
-                    '${value(item, 'participants') ?? 0} participantes',
-                  ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
                   onTap: () => Navigator.push(
                     context,
                     aminoRoute(
                       '/chat/room',
                       ChatRoomPage(api: widget.api, chat: item),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xff7146de), Color(0xfff07898)],
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: const Icon(
+                            Icons.forum_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                value(item, 'name') as String? ?? 'Sala',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${value(item, 'participants') ?? 0} participantes',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded),
+                      ],
                     ),
                   ),
                 ),
@@ -2713,20 +2754,61 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               final item = messages[index];
               return Align(
                 alignment: Alignment.centerLeft,
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Spacing.medium),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          value(item, 'author') as String? ?? 'Usuario',
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(value(item, 'body') as String? ?? ''),
-                      ],
+                child: Container(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .82,
+                  ),
+                  margin: const EdgeInsets.only(bottom: 9),
+                  padding: const EdgeInsets.fromLTRB(14, 11, 16, 13),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(19),
+                      topRight: Radius.circular(19),
+                      bottomRight: Radius.circular(19),
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .035),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: const Color(0xffeee6ff),
+                            child: Icon(
+                              Icons.person_rounded,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            value(item, 'author') as String? ?? 'Usuario',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        value(item, 'body') as String? ?? '',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(height: 1.35),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -4530,29 +4612,65 @@ class _CommentsPageState extends State<CommentsPage> {
                           : Spacing.large,
                     ),
                     child: Card(
-                      child: ListTile(
-                        title: Text(value(item, 'author') as String? ?? ''),
-                        subtitle: Text(value(item, 'body') as String? ?? ''),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (value(item, 'parent_comment_id') == null)
-                              IconButton(
-                                tooltip: 'Responder',
-                                icon: const Icon(Icons.reply),
-                                onPressed: () => setState(() {
-                                  replyTo = value(item, 'id')?.toString();
-                                  idempotencyKey = null;
-                                }),
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: const Color(0xffeee6ff),
+                              child: Icon(
+                                Icons.person_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 20,
                               ),
-                            if (widget.currentAccountId != null &&
-                                value(item, 'author_id') ==
-                                    widget.currentAccountId)
-                              IconButton(
-                                tooltip: 'Eliminar comentario',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () => deleteOwnComment(item),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    value(item, 'author') as String? ?? '',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    value(item, 'body') as String? ?? '',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(height: 1.35),
+                                  ),
+                                ],
                               ),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (value(item, 'parent_comment_id') == null)
+                                  IconButton(
+                                    tooltip: 'Responder',
+                                    icon: const Icon(Icons.reply_rounded),
+                                    onPressed: () => setState(() {
+                                      replyTo = value(item, 'id')?.toString();
+                                      idempotencyKey = null;
+                                    }),
+                                  ),
+                                if (widget.currentAccountId != null &&
+                                    value(item, 'author_id') ==
+                                        widget.currentAccountId)
+                                  IconButton(
+                                    tooltip: 'Eliminar comentario',
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () => deleteOwnComment(item),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -4562,7 +4680,17 @@ class _CommentsPageState extends State<CommentsPage> {
           ),
         ),
         SafeArea(
-          child: Padding(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 16,
+                  offset: const Offset(0, -3),
+                ),
+              ],
+            ),
             padding: const EdgeInsets.all(Spacing.medium),
             child: Row(
               children: [

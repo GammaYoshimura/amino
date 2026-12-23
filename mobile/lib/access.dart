@@ -82,10 +82,58 @@ class _AccessPageState extends State<AccessPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Align(alignment: Alignment.centerLeft, child: widget.brand),
-                    const SizedBox(height: Spacing.section),
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xff6037d5),
+                            Color(0xff9362ec),
+                            Color(0xffff7581),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.all(Radius.circular(30)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .2),
+                              borderRadius: BorderRadius.circular(17),
+                            ),
+                            child: const Icon(
+                              Icons.bubble_chart_rounded,
+                              color: Colors.white,
+                              size: 29,
+                            ),
+                          ),
+                          const SizedBox(height: 17),
+                          Text(
+                            'Amino',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 11),
+                          Text(
+                            'Tu mundo, tu gente, tus comunidades.',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 26),
                     Text(
-                      register ? 'Crea tu cuenta' : 'Inicia sesión',
+                      register ? 'Empieza tu historia' : 'Qué bueno verte',
                       style: theme.textTheme.headlineMedium,
                     ),
                     const SizedBox(height: Spacing.small),

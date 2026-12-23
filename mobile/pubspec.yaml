@@ -1,7 +1,7 @@
 name: amino
 description: "Comunidades y conversaciones en Android."
 publish_to: 'none'
-version: 0.3.2+57
+version: 0.3.3+58
 
 environment:
   sdk: ^3.11.0
