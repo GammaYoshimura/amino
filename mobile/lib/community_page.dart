@@ -581,32 +581,6 @@ class _HomePageState extends State<HomePage> {
           }),
         ],
       ),
-      actions: [
-        IconButton(
-          tooltip: 'Mis salas',
-          icon: const Icon(Icons.forum_outlined),
-          onPressed: () => Navigator.of(
-            context,
-          ).push(aminoRoute('/chats/joined', JoinedChatsPage(api: widget.api))),
-        ),
-        IconButton(
-          onPressed: editProfile,
-          tooltip: 'Editar perfil',
-          icon: const Icon(Icons.person_outline),
-        ),
-        IconButton(
-          tooltip: 'Dispositivos conectados',
-          icon: const Icon(Icons.devices_outlined),
-          onPressed: () => Navigator.of(
-            context,
-          ).push(aminoRoute('/sessions', SessionsPage(api: widget.api))),
-        ),
-        IconButton(
-          onPressed: widget.logout,
-          tooltip: 'Cerrar sesión',
-          icon: const Icon(Icons.logout),
-        ),
-      ],
     ),
     floatingActionButton: selectedTab == 0
         ? FloatingActionButton.extended(
@@ -926,9 +900,12 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: ListTile(
         selected: selected,
-        selectedTileColor: const Color(0xffeee6ff),
+        selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        leading: Icon(icon, color: selected ? const Color(0xff6237d8) : null),
+        leading: Icon(
+          icon,
+          color: selected ? Theme.of(context).colorScheme.primary : null,
+        ),
         title: Text(
           label,
           style: TextStyle(
