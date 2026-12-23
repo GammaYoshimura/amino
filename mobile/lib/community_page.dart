@@ -219,6 +219,26 @@ class _HomePageState extends State<HomePage> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xff7146de), Color(0xffff7581)],
+                    ),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: const Icon(Icons.groups_rounded, color: Colors.white),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Crea un rincón para tu gente',
+                  style: Theme.of(
+                    dialogContext,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: name,
                   enabled: !saving,
@@ -317,13 +337,21 @@ class _HomePageState extends State<HomePage> {
         child: Wrap(
           children: [
             ListTile(
-              leading: const Icon(Icons.add_circle_outline),
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xffeee6ff),
+                child: Icon(Icons.add_rounded, color: Color(0xff6237d8)),
+              ),
               title: const Text('Crear comunidad'),
+              subtitle: const Text('Abre un espacio para compartir intereses'),
               onTap: () => Navigator.pop(context, 'create'),
             ),
             ListTile(
-              leading: const Icon(Icons.explore_outlined),
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xffffe8ed),
+                child: Icon(Icons.explore_rounded, color: Color(0xffd94864)),
+              ),
               title: const Text('Unirme a una comunidad'),
+              subtitle: const Text('Encuentra gente con tus mismos gustos'),
               onTap: () => Navigator.pop(context, 'join'),
             ),
           ],
@@ -1282,6 +1310,28 @@ class _FeedPageState extends State<FeedPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: communityColor.withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(Icons.edit_rounded, color: communityColor),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Comparte algo con tu comunidad',
+                      style: Theme.of(dialogContext).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: title,
                 enabled: !saving,
