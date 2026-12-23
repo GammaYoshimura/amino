@@ -71,8 +71,8 @@ func (s *Service) deletePost(ctx context.Context, postID, authorID, requestKey s
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	var id string
-	if err = tx.QueryRow(ctx, "SELECT id FROM posts WHERE id=$1::uuid AND author_id=$2::uuid FOR UPDATE", postID, authorID).Scan(&id); err != nil {
+	var id, postAuthorID, communityID string
+	if err = tx.QueryRow(ctx, "SELECT p.id,p.author_id,p.community_id FROM posts p JOIN memberships m ON m.community_id=p.community_id AND m.account_id=$2::uuid JOIN communities c ON c.id=p.community_id WHERE p.id=$1::uuid AND (p.author_id=$2::uuid OR m.role='leader' OR c.owner_id=$2::uuid) FOR UPDATE OF p", postID, authorID).Scan(&id, &postAuthorID, &communityID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errDeletePostUnavailable
 		}
@@ -91,9 +91,14 @@ func (s *Service) deletePost(ctx context.Context, postID, authorID, requestKey s
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	_, err = tx.Exec(ctx, "UPDATE posts SET deleted_at=COALESCE(deleted_at,now()) WHERE id=$1::uuid AND author_id=$2::uuid", postID, authorID)
+	_, err = tx.Exec(ctx, "UPDATE posts SET deleted_at=COALESCE(deleted_at,now()) WHERE id=$1::uuid", postID)
 	if err != nil {
 		return err
+	}
+	if postAuthorID != authorID {
+		if _, err = tx.Exec(ctx, "INSERT INTO community_moderation_events(community_id,actor_id,target_id,action,details) VALUES($1::uuid,$2::uuid,$3::uuid,'post_removed',jsonb_build_object('post_id',$4::uuid))", communityID, authorID, postAuthorID, postID); err != nil {
+			return err
+		}
 	}
 	_, err = tx.Exec(ctx, "INSERT INTO post_delete_requests(author_id,request_key,post_id,request_hash) VALUES($1::uuid,$2::uuid,$3::uuid,$4)", authorID, requestKey, postID, requestHash[:])
 	if err != nil {
