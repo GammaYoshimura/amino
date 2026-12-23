@@ -88,5 +88,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2313 | B216 | Unificar avatares visuales de miembros y comunidades | Implementado, APK 67 compilada |
 | 2314 | B217 | Dar protagonismo a la barra lateral | Implementado, APK 68 compilada |
 | 2315 | B218 | Pulir estados de chat e invitación | Implementado, APK 69 compilada |
+| 2316 | B219 | Hacer visual y amplia la paleta comunitaria | Implementado, APK 70 compilada |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
