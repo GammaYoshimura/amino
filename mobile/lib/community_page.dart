@@ -3980,6 +3980,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<dynamic> results = [];
   String? error;
   bool loading = false;
+  String? joiningCommunityId;
 
   @override
   void initState() {
@@ -4009,10 +4010,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 
   Future<void> join(Map<String, dynamic> item) async {
+    final communityId = value(item, 'id') as String;
+    if (joiningCommunityId != null) return;
+    setState(() => joiningCommunityId = communityId);
     try {
-      final membership = await widget.api.joinCommunity(
-        value(item, 'id') as String,
-      );
+      final membership = await widget.api.joinCommunity(communityId);
       if (value(membership, 'status') != 'active') {
         throw const AuthException('No se pudo confirmar la membresía.');
       }
@@ -4032,7 +4034,83 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => joiningCommunityId = null);
     }
+  }
+
+  Future<void> preview(Map<String, dynamic> item) async {
+    final shouldJoin = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final name = value(item, 'name') as String? ?? 'Comunidad';
+        final description = (value(item, 'description') as String? ?? '')
+            .trim();
+        final slug = value(item, 'slug') as String? ?? '';
+        final members = value(item, 'members') ?? 0;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.large,
+              Spacing.small,
+              Spacing.large,
+              Spacing.large,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: communityColorFor(item),
+                      child: const Icon(
+                        Icons.people_outline,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.medium),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: Theme.of(sheetContext).textTheme.titleLarge,
+                          ),
+                          Text('amino/$slug'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Spacing.medium),
+                Text(
+                  description.isEmpty
+                      ? 'Esta comunidad aún no tiene descripción.'
+                      : description,
+                ),
+                const SizedBox(height: Spacing.small),
+                Text('$members miembros · Comunidad pública'),
+                const SizedBox(height: Spacing.large),
+                FilledButton.icon(
+                  onPressed: joiningCommunityId != null
+                      ? null
+                      : () => Navigator.pop(sheetContext, true),
+                  icon: const Icon(Icons.group_add_outlined),
+                  label: const Text('Unirme a la comunidad'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (shouldJoin == true && mounted) await join(item);
   }
 
   @override
@@ -4110,10 +4188,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
                               ),
                           ],
                         ),
-                        trailing: FilledButton(
-                          onPressed: loading ? null : () => join(item),
-                          child: const Text('Unirme'),
-                        ),
+                        trailing: joiningCommunityId == value(item, 'id')
+                            ? const SizedBox.square(
+                                dimension: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : FilledButton(
+                                onPressed: loading || joiningCommunityId != null
+                                    ? null
+                                    : () => preview(item),
+                                child: const Text('Ver comunidad'),
+                              ),
+                        onTap: () => preview(item),
                       ),
                     ),
               ],
