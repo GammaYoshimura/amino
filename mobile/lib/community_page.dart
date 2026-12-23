@@ -1734,6 +1734,20 @@ class _FeedPageState extends State<FeedPage> {
     if (deleted == true || attempted) await refresh();
   }
 
+  void selectPostAction(String action, Map<String, dynamic> post) {
+    switch (action) {
+      case 'edit':
+        editPost(post);
+        break;
+      case 'delete':
+        deleteOwnPost(post);
+        break;
+      case 'category':
+        classifyPost(post);
+        break;
+    }
+  }
+
   Future<void> setAlias() async {
     final controller = TextEditingController();
     var saving = false;
@@ -2299,31 +2313,12 @@ class _FeedPageState extends State<FeedPage> {
                       ),
                       Row(
                         children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                onPressed: value(post, 'author_id') is String
-                                    ? () => showProfile(
-                                        value(post, 'author_id') as String,
-                                      )
-                                    : null,
-                                child: Text(
-                                  value(post, 'author') as String? ?? '',
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              ),
-                            ),
-                          ),
                           TextButton.icon(
                             onPressed: () => showComments(post),
                             icon: const Icon(Icons.chat_bubble_outline),
-                            label: const Text('Comentarios'),
+                            label: const Text('Comentar'),
                           ),
-                          IconButton(
-                            tooltip: value(post, 'liked_by_me') == true
-                                ? 'Quitar me gusta'
-                                : 'Me gusta',
+                          TextButton.icon(
                             onPressed: pendingLikePost == value(post, 'id')
                                 ? null
                                 : () => likePost(post),
@@ -2332,27 +2327,57 @@ class _FeedPageState extends State<FeedPage> {
                                   ? Icons.favorite
                                   : Icons.favorite_border,
                             ),
+                            label: Text('${value(post, 'likes_count') ?? 0}'),
                           ),
-                          Text('${value(post, 'likes_count') ?? 0}'),
-                          if (widget.currentAccountId != null &&
-                              value(post, 'author_id') ==
-                                  widget.currentAccountId) ...[
-                            IconButton(
-                              tooltip: 'Editar publicación',
-                              onPressed: () => editPost(post),
-                              icon: const Icon(Icons.edit_outlined),
+                          const Spacer(),
+                          if (value(widget.community, 'role') == 'leader' ||
+                              (widget.currentAccountId != null &&
+                                  value(post, 'author_id') ==
+                                      widget.currentAccountId))
+                            PopupMenuButton<String>(
+                              tooltip: 'Acciones de publicación',
+                              onSelected: (action) =>
+                                  selectPostAction(action, post),
+                              itemBuilder: (context) => [
+                                if (widget.currentAccountId != null &&
+                                    value(post, 'author_id') ==
+                                        widget.currentAccountId)
+                                  const PopupMenuItem(
+                                    value: 'edit',
+                                    child: ListTile(
+                                      dense: true,
+                                      leading: Icon(Icons.edit_outlined),
+                                      title: Text('Editar'),
+                                    ),
+                                  ),
+                                if (value(widget.community, 'role') ==
+                                        'leader' ||
+                                    (widget.currentAccountId != null &&
+                                        value(post, 'author_id') ==
+                                            widget.currentAccountId))
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: ListTile(
+                                      dense: true,
+                                      leading: Icon(Icons.delete_outline),
+                                      title: Text('Eliminar publicación'),
+                                    ),
+                                  ),
+                                if (value(widget.community, 'role') ==
+                                        'leader' ||
+                                    (widget.currentAccountId != null &&
+                                        value(post, 'author_id') ==
+                                            widget.currentAccountId))
+                                  const PopupMenuItem(
+                                    value: 'category',
+                                    child: ListTile(
+                                      dense: true,
+                                      leading: Icon(Icons.label_outline),
+                                      title: Text('Cambiar categoría'),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            IconButton(
-                              tooltip: 'Eliminar publicación',
-                              onPressed: () => deleteOwnPost(post),
-                              icon: const Icon(Icons.delete_outline),
-                            ),
-                            IconButton(
-                              tooltip: 'Asignar categoría',
-                              onPressed: () => classifyPost(post),
-                              icon: const Icon(Icons.label_outline),
-                            ),
-                          ],
                         ],
                       ),
                     ],
@@ -3313,6 +3338,23 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
           error = e.message;
           loading = false;
         });
+    }
+  }
+
+  Future<void> retryCommentsAction() async {
+    final id = pendingDeleteId;
+    if (id != null) {
+      try {
+        await widget.api.deleteComment(id);
+        pendingDeleteId = null;
+        await refresh();
+      } on AuthException catch (e) {
+        if (mounted) setState(() => error = e.message);
+      }
+    } else if (body.text.trim().isNotEmpty) {
+      await send();
+    } else {
+      await refresh();
     }
   }
 
@@ -5190,21 +5232,14 @@ class _CommentsPageState extends State<CommentsPage> {
             content: Text(error!),
             actions: [
               TextButton(
-                onPressed: sending
-                    ? null
-                    : pendingDeleteId == null
-                    ? send
-                    : () async {
-                        final id = pendingDeleteId!;
-                        try {
-                          await widget.api.deleteComment(id);
-                          pendingDeleteId = null;
-                          await refresh();
-                        } on AuthException catch (e) {
-                          if (mounted) setState(() => error = e.message);
-                        }
-                      },
-                child: const Text('Reintentar'),
+                onPressed: sending ? null : retryCommentsAction,
+                child: Text(
+                  pendingDeleteId != null
+                      ? 'Reintentar eliminación'
+                      : body.text.trim().isNotEmpty
+                      ? 'Reintentar comentario'
+                      : 'Cargar comentarios',
+                ),
               ),
             ],
           ),
