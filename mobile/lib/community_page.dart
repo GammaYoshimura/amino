@@ -3341,23 +3341,6 @@ class _CommunityMembersPageState extends State<CommunityMembersPage> {
     }
   }
 
-  Future<void> retryCommentsAction() async {
-    final id = pendingDeleteId;
-    if (id != null) {
-      try {
-        await widget.api.deleteComment(id);
-        pendingDeleteId = null;
-        await refresh();
-      } on AuthException catch (e) {
-        if (mounted) setState(() => error = e.message);
-      }
-    } else if (body.text.trim().isNotEmpty) {
-      await send();
-    } else {
-      await refresh();
-    }
-  }
-
   void submitSearch(String text) {
     setState(() => appliedQuery = text.trim());
     refresh();
@@ -5187,6 +5170,23 @@ class _CommentsPageState extends State<CommentsPage> {
       if (mounted) setState(() => error = e.message);
     } finally {
       if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> retryCommentsAction() async {
+    final id = pendingDeleteId;
+    if (id != null) {
+      try {
+        await widget.api.deleteComment(id);
+        pendingDeleteId = null;
+        await refresh();
+      } on AuthException catch (e) {
+        if (mounted) setState(() => error = e.message);
+      }
+    } else if (body.text.trim().isNotEmpty) {
+      await send();
+    } else {
+      await refresh();
     }
   }
 
