@@ -262,117 +262,136 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     drawer: Drawer(
-      width: 312,
+      width: 320,
       child: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xff6037d5),
-                      Color(0xff9b68ee),
-                      Color(0xffff7581),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(26),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .2),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(
-                        Icons.bubble_chart_rounded,
-                        color: Colors.white,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 17),
-                    Text(
-                      'Amino',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 18),
+                    child: Row(
+                      children: [
+                        AminoAvatar(label: displayName, radius: 25),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              Text(
+                                'Tu perfil en Amino',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
                           ),
+                        ),
+                        IconButton(
+                          tooltip: 'Editar perfil',
+                          onPressed: () {
+                            Navigator.pop(context);
+                            editProfile();
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      displayName,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: .88),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'TU ESPACIO',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    letterSpacing: 1.4,
-                    fontWeight: FontWeight.w900,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                ),
+                  _drawerSection(context, 'AMINO'),
+                  const SizedBox(height: 6),
+                  _drawerItem(
+                    context,
+                    icon: Icons.people_alt_rounded,
+                    label: 'Mis comunidades',
+                    index: 0,
+                  ),
+                  _drawerItem(
+                    context,
+                    icon: Icons.explore_rounded,
+                    label: 'Explorar',
+                    index: 1,
+                  ),
+                  _drawerItem(
+                    context,
+                    icon: Icons.dynamic_feed_rounded,
+                    label: 'Actividad reciente',
+                    index: 2,
+                  ),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    leading: const Icon(Icons.forum_rounded),
+                    title: const Text('Mis salas'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.of(context).push(
+                        aminoRoute(
+                          '/chats/joined',
+                          JoinedChatsPage(api: widget.api),
+                        ),
+                      );
+                    },
+                  ),
+                  if (communities.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    _drawerSection(context, 'TUS COMUNIDADES'),
+                    const SizedBox(height: 6),
+                    for (final item in communities)
+                      if (item is Map<String, dynamic>)
+                        ListTile(
+                          dense: true,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          leading: AminoAvatar(
+                            label:
+                                value(item, 'name') as String? ?? 'Comunidad',
+                            radius: 17,
+                            color: communityColorFor(item),
+                          ),
+                          title: Text(
+                            value(item, 'name') as String? ?? 'Comunidad',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              aminoRoute(
+                                '/communities/feed',
+                                FeedPage(
+                                  api: widget.api,
+                                  community: item,
+                                  currentAccountId:
+                                      widget.identity['ID'] as String?,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            _drawerItem(
-              context,
-              icon: Icons.people_alt_rounded,
-              label: 'Mis comunidades',
-              index: 0,
-            ),
-            _drawerItem(
-              context,
-              icon: Icons.explore_rounded,
-              label: 'Explorar',
-              index: 1,
-            ),
-            _drawerItem(
-              context,
-              icon: Icons.dynamic_feed_rounded,
-              label: 'Actividad reciente',
-              index: 2,
-            ),
-            ListTile(
-              leading: const Icon(Icons.forum_rounded),
-              title: const Text('Mis salas'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.of(context).push(
-                  aminoRoute('/chats/joined', JoinedChatsPage(api: widget.api)),
-                );
-              },
-            ),
-            const Spacer(),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.person_outline_rounded),
-              title: const Text('Editar perfil'),
-              onTap: () {
-                Navigator.pop(context);
-                editProfile();
-              },
-            ),
-            ListTile(
+              dense: true,
               leading: const Icon(Icons.devices_outlined),
               title: const Text('Dispositivos conectados'),
               onTap: () {
@@ -383,6 +402,7 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
+              dense: true,
               leading: Icon(
                 Icons.logout_rounded,
                 color: Theme.of(context).colorScheme.error,
@@ -396,7 +416,7 @@ class _HomePageState extends State<HomePage> {
                 widget.logout();
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
           ],
         ),
       ),
@@ -766,6 +786,21 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  Widget _drawerSection(BuildContext context, String label) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w800,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ),
+  );
 }
 
 class CommunityCreatePage extends StatefulWidget {
