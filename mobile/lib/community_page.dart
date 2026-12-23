@@ -250,167 +250,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> create() async {
-    final name = TextEditingController();
-    final slug = TextEditingController();
-    var visibility = 'public';
-    var saving = false;
-    String? dialogError;
-    String? requestKey;
-    final approved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, updateDialog) {
-          return AlertDialog(
-            title: const Text('Crear comunidad'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xff7146de), Color(0xffff7581)],
-                    ),
-                    borderRadius: BorderRadius.circular(17),
-                  ),
-                  child: const Icon(Icons.groups_rounded, color: Colors.white),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Crea un rincón para tu gente',
-                  style: Theme.of(
-                    dialogContext,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: name,
-                  enabled: !saving,
-                  onChanged: (_) => requestKey = null,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                ),
-                TextField(
-                  controller: slug,
-                  enabled: !saving,
-                  onChanged: (_) => requestKey = null,
-                  decoration: const InputDecoration(labelText: 'Dirección'),
-                ),
-                if (dialogError != null) ...[
-                  const SizedBox(height: Spacing.small),
-                  Text(
-                    dialogError!,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.error,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: Spacing.medium),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                      value: 'public',
-                      label: Text('Pública'),
-                      icon: Icon(Icons.public),
-                    ),
-                    ButtonSegment(
-                      value: 'private',
-                      label: Text('Privada'),
-                      icon: Icon(Icons.lock_outline),
-                    ),
-                  ],
-                  selected: {visibility},
-                  emptySelectionAllowed: false,
-                  onSelectionChanged: saving
-                      ? null
-                      : (selected) => updateDialog(() {
-                          visibility = selected.first;
-                          requestKey = null;
-                        }),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: saving
-                    ? null
-                    : () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        updateDialog(() {
-                          saving = true;
-                          dialogError = null;
-                        });
-                        try {
-                          requestKey ??= widget.api.newIdempotencyKey();
-                          await widget.api.createCommunity(
-                            name.text,
-                            slug.text,
-                            visibility: visibility,
-                            idempotencyKey: requestKey,
-                          );
-                          if (dialogContext.mounted)
-                            Navigator.pop(dialogContext, true);
-                        } on AuthException catch (e) {
-                          if (dialogContext.mounted)
-                            updateDialog(() {
-                              dialogError = e.message;
-                              saving = false;
-                            });
-                        }
-                      },
-                child: Text(saving ? 'Creando…' : 'Crear'),
-              ),
-            ],
-          );
-        },
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        settings: const RouteSettings(name: '/communities/create'),
+        builder: (_) => CommunityCreatePage(api: widget.api),
       ),
     );
-    name.dispose();
-    slug.dispose();
-    if (approved == true) await refresh();
-  }
-
-  Future<void> chooseCommunityAction() async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Color(0xffeee6ff),
-                child: Icon(Icons.add_rounded, color: Color(0xff6237d8)),
-              ),
-              title: const Text('Crear comunidad'),
-              subtitle: const Text('Abre un espacio para compartir intereses'),
-              onTap: () => Navigator.pop(context, 'create'),
-            ),
-            ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Color(0xffffe8ed),
-                child: Icon(Icons.explore_rounded, color: Color(0xffd94864)),
-              ),
-              title: const Text('Unirme a una comunidad'),
-              subtitle: const Text('Encuentra gente con tus mismos gustos'),
-              onTap: () => Navigator.pop(context, 'join'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (action == 'create') {
-      await create();
-    } else if (action == 'join') {
-      setState(() => selectedTab = 1);
-    }
+    if (created == true && mounted) await refresh();
   }
 
   @override
@@ -584,9 +430,9 @@ class _HomePageState extends State<HomePage> {
     ),
     floatingActionButton: selectedTab == 0
         ? FloatingActionButton.extended(
-            onPressed: chooseCommunityAction,
+            onPressed: create,
             icon: const Icon(Icons.add),
-            label: const Text('Crear o unirte'),
+            label: const Text('Crear comunidad'),
           )
         : null,
     body: IndexedStack(
@@ -922,6 +768,192 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+class CommunityCreatePage extends StatefulWidget {
+  const CommunityCreatePage({super.key, required this.api});
+  final AuthApi api;
+
+  @override
+  State<CommunityCreatePage> createState() => _CommunityCreatePageState();
+}
+
+class _CommunityCreatePageState extends State<CommunityCreatePage> {
+  final name = TextEditingController();
+  final slug = TextEditingController();
+  String visibility = 'public';
+  String? requestKey;
+  String? error;
+  bool saving = false;
+
+  @override
+  void dispose() {
+    name.dispose();
+    slug.dispose();
+    super.dispose();
+  }
+
+  Future<void> create() async {
+    if (saving) return;
+    if (name.text.trim().isEmpty || slug.text.trim().isEmpty) {
+      setState(() => error = 'Añade un nombre y una dirección para continuar.');
+      return;
+    }
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      requestKey ??= widget.api.newIdempotencyKey();
+      await widget.api.createCommunity(
+        name.text.trim(),
+        slug.text.trim(),
+        visibility: visibility,
+        idempotencyKey: requestKey,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Crear comunidad')),
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+              children: [
+                Text(
+                  'Dale un espacio a tu gente',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  'Elige un nombre y una dirección que sea fácil de recordar. Después podrás invitar a otras personas.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: name,
+                  enabled: !saving,
+                  maxLength: 60,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) {
+                    requestKey = null;
+                    if (error != null) setState(() => error = null);
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre de la comunidad',
+                    hintText: 'Por ejemplo: Club de lectura',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: slug,
+                  enabled: !saving,
+                  maxLength: 48,
+                  autocorrect: false,
+                  onChanged: (_) {
+                    requestKey = null;
+                    if (error != null) setState(() => error = null);
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Dirección',
+                    prefixText: 'amino/ ',
+                    hintText: 'club-de-lectura',
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Quién puede entrar',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'public',
+                      label: Text('Pública'),
+                      icon: Icon(Icons.public_rounded),
+                    ),
+                    ButtonSegment(
+                      value: 'private',
+                      label: Text('Privada'),
+                      icon: Icon(Icons.lock_outline_rounded),
+                    ),
+                  ],
+                  selected: {visibility},
+                  onSelectionChanged: saving
+                      ? null
+                      : (selected) => setState(() {
+                          visibility = selected.first;
+                          requestKey = null;
+                        }),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  visibility == 'public'
+                      ? 'Cualquiera podrá encontrarla en Explorar.'
+                      : 'Solo podrán entrar las personas que invites.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 16),
+                  AsyncStateBanner(
+                    loading: false,
+                    error: error,
+                    empty: false,
+                    emptyMessage: '',
+                    onRetry: create,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: .5),
+                ),
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: SafeArea(
+              top: false,
+              child: FilledButton(
+                onPressed: saving ? null : create,
+                child: saving
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Crear comunidad'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class RecentPage extends StatefulWidget {
   const RecentPage({
     super.key,
@@ -1169,6 +1201,68 @@ class _FeedPageState extends State<FeedPage> {
                   maxLines: 5,
                   decoration: const InputDecoration(labelText: 'Reglas'),
                 ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(int.parse('FF${color.substring(1)}', radix: 16)),
+                        Color.lerp(
+                          Color(
+                            int.parse('FF${color.substring(1)}', radix: 16),
+                          ),
+                          const Color(0xff211536),
+                          .25,
+                        )!,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      AminoAvatar(
+                        label:
+                            value(widget.community, 'name') as String? ??
+                            'Comunidad',
+                        radius: 21,
+                        color: Colors.white.withValues(alpha: .2),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'VISTA PREVIA',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .78),
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                            Text(
+                              value(widget.community, 'name') as String? ??
+                                  'Comunidad',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -1362,121 +1456,14 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> publish() async {
-    final title = TextEditingController();
-    final body = TextEditingController();
-    var saving = false;
-    String? dialogError;
-    String? idempotencyKey;
-    final approved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, updateDialog) => AlertDialog(
-          title: const Text('Nueva publicación'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: communityColor.withValues(alpha: .13),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(Icons.edit_rounded, color: communityColor),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Comparte algo con tu comunidad',
-                      style: Theme.of(dialogContext).textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: title,
-                enabled: !saving,
-                onChanged: (_) => idempotencyKey = null,
-                maxLength: 120,
-                decoration: const InputDecoration(labelText: 'Título'),
-              ),
-              TextField(
-                controller: body,
-                enabled: !saving,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 12000,
-                onChanged: (_) => idempotencyKey = null,
-                decoration: const InputDecoration(
-                  labelText: '¿Qué quieres compartir?',
-                ),
-              ),
-              if (dialogError != null)
-                Text(
-                  dialogError!,
-                  style: TextStyle(
-                    color: Theme.of(dialogContext).colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving
-                  ? null
-                  : () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (title.text.trim().isEmpty ||
-                          body.text.trim().isEmpty) {
-                        updateDialog(
-                          () =>
-                              dialogError = 'Escribe un título y el contenido.',
-                        );
-                        return;
-                      }
-                      updateDialog(() {
-                        saving = true;
-                        dialogError = null;
-                      });
-                      try {
-                        idempotencyKey ??= widget.api.newIdempotencyKey();
-                        await widget.api.publish(
-                          communityId,
-                          title.text,
-                          body.text,
-                          idempotencyKey: idempotencyKey,
-                        );
-                        if (dialogContext.mounted)
-                          Navigator.pop(dialogContext, true);
-                      } on AuthException catch (e) {
-                        if (dialogContext.mounted) {
-                          updateDialog(() {
-                            dialogError = e.message;
-                            saving = false;
-                          });
-                        }
-                      }
-                    },
-              child: Text(saving ? 'Publicando…' : 'Publicar'),
-            ),
-          ],
-        ),
+    final published = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        settings: const RouteSettings(name: '/posts/create'),
+        builder: (_) =>
+            PostComposerPage(api: widget.api, community: widget.community),
       ),
     );
-    title.dispose();
-    body.dispose();
-    if (approved != true) return;
-    await refresh();
+    if (published == true && mounted) await refresh();
   }
 
   Future<void> editPost(Map<String, dynamic> post) async {
@@ -2337,6 +2324,179 @@ class _FeedPageState extends State<FeedPage> {
                   ),
                 ),
               ),
+        ],
+      ),
+    ),
+  );
+}
+
+class PostComposerPage extends StatefulWidget {
+  const PostComposerPage({
+    super.key,
+    required this.api,
+    required this.community,
+  });
+  final AuthApi api;
+  final Map<String, dynamic> community;
+
+  @override
+  State<PostComposerPage> createState() => _PostComposerPageState();
+}
+
+class _PostComposerPageState extends State<PostComposerPage> {
+  final title = TextEditingController();
+  final body = TextEditingController();
+  String? requestKey;
+  String? error;
+  bool saving = false;
+
+  @override
+  void dispose() {
+    title.dispose();
+    body.dispose();
+    super.dispose();
+  }
+
+  Future<void> publish() async {
+    if (saving) return;
+    if (title.text.trim().isEmpty || body.text.trim().isEmpty) {
+      setState(() => error = 'Escribe un título y el contenido.');
+      return;
+    }
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      requestKey ??= widget.api.newIdempotencyKey();
+      await widget.api.publish(
+        value(widget.community, 'id') as String,
+        title.text.trim(),
+        body.text.trim(),
+        idempotencyKey: requestKey,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Nueva publicación')),
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 15, 20, 24),
+              children: [
+                Row(
+                  children: [
+                    AminoAvatar(
+                      label:
+                          value(widget.community, 'name') as String? ??
+                          'Comunidad',
+                      radius: 19,
+                      color: communityColorFor(widget.community),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            value(widget.community, 'name') as String? ??
+                                'Comunidad',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            'Publicación para tu comunidad',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                TextField(
+                  controller: title,
+                  enabled: !saving,
+                  maxLength: 120,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) {
+                    requestKey = null;
+                    if (error != null) setState(() => error = null);
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Título',
+                    hintText: 'Ponle un título a tu publicación',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: body,
+                  enabled: !saving,
+                  minLines: 8,
+                  maxLines: 16,
+                  maxLength: 12000,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) {
+                    requestKey = null;
+                    if (error != null) setState(() => error = null);
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'Tu publicación',
+                    hintText: '¿Qué quieres compartir?',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: .5),
+                ),
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: SafeArea(
+              top: false,
+              child: FilledButton(
+                onPressed: saving ? null : publish,
+                child: saving
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Publicar'),
+              ),
+            ),
+          ),
         ],
       ),
     ),
