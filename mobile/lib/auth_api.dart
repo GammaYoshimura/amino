@@ -368,8 +368,12 @@ class AuthApi {
     },
   );
 
-  Future<List<dynamic>> feed(String id) async =>
-      (await _send('/v1/communities/$id/posts')) as List<dynamic>;
+  Future<List<dynamic>> feed(String id, {String category = ''}) async {
+    final query = category.isEmpty
+        ? ''
+        : '?category=${Uri.encodeQueryComponent(category)}';
+    return (await _send('/v1/communities/$id/posts$query')) as List<dynamic>;
+  }
 
   Future<Map<String, dynamic>> publish(
     String id,

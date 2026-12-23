@@ -661,6 +661,8 @@ class _FeedPageState extends State<FeedPage> {
   List<dynamic> posts = [];
   bool loading = true;
   String? error;
+  String categoryFilter = '';
+  int feedRevision = 0;
   String? pendingCategoryPost;
   String? pendingCategory;
   String? pendingLikePost;
@@ -799,24 +801,40 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> refresh() async {
+    final revision = ++feedRevision;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final result = await widget.api.feed(communityId);
-      if (mounted)
+      final result = await widget.api.feed(
+        communityId,
+        category: categoryFilter,
+      );
+      if (mounted && revision == feedRevision)
         setState(() {
           posts = result;
           loading = false;
         });
     } on AuthException catch (e) {
-      if (mounted)
+      if (mounted && revision == feedRevision)
         setState(() {
           error = e.message;
           loading = false;
         });
+    } on Object {
+      if (mounted && revision == feedRevision)
+        setState(() {
+          error = 'No se pudo cargar el feed. Inténtalo otra vez.';
+          loading = false;
+        });
     }
+  }
+
+  void selectFeedCategory(String category) {
+    if (category == categoryFilter) return;
+    setState(() => categoryFilter = category);
+    refresh();
   }
 
   Future<void> retryPendingCategory() async {
@@ -1486,6 +1504,26 @@ class _FeedPageState extends State<FeedPage> {
           100,
         ),
         children: [
+          Wrap(
+            spacing: Spacing.small,
+            runSpacing: 4,
+            children: [
+              for (final item in const {
+                '': 'Todas',
+                'general': 'General',
+                'pregunta': 'Preguntas',
+                'anuncio': 'Anuncios',
+                'guia': 'Guías',
+              }.entries)
+                ChoiceChip(
+                  label: Text(item.value),
+                  selected: categoryFilter == item.key,
+                  onSelected: loading
+                      ? null
+                      : (_) => selectFeedCategory(item.key),
+                ),
+            ],
+          ),
           AsyncStateBanner(
             loading: loading,
             error: error,
@@ -3041,6 +3079,19 @@ class _CommunityFeedbackInboxPageState
                 title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if ((value(post, 'category') as String? ?? 'general') !=
+                        'general')
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Chip(
+                          label: Text(
+                            communityPostCategoryLabel(
+                              value(post, 'category') as String? ?? 'general',
+                            ),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
                     Text(
                       '${entry['display_name'] as String? ?? 'Miembro'} · ${entry['category'] == 'bug'
                           ? 'Problema'
@@ -4284,3 +4335,10 @@ Color communityColorFor(Map<String, dynamic> item) {
   final hex = raw.replaceFirst('#', '');
   return Color(int.tryParse('FF$hex', radix: 16) ?? 0xFF6750A4);
 }
+
+String communityPostCategoryLabel(String category) => switch (category) {
+  'pregunta' => 'Pregunta',
+  'anuncio' => 'Anuncio',
+  'guia' => 'Guía',
+  _ => 'General',
+};
