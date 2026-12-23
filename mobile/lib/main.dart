@@ -35,9 +35,12 @@ class _AminoAppState extends State<AminoApp> {
       handleIncomingLink,
       onError: (_) {},
     );
-    appLinks.getInitialLink().then((uri) {
-      if (uri != null) handleIncomingLink(uri);
-    }).catchError((_) {});
+    appLinks
+        .getInitialLink()
+        .then((uri) {
+          if (uri != null) handleIncomingLink(uri);
+        })
+        .catchError((_) {});
     restore();
   }
 
@@ -64,7 +67,10 @@ class _AminoAppState extends State<AminoApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navigator = navigatorKey.currentState;
       final token = pendingInviteToken;
-      if (navigator == null || token == null || identity == null || openingInvite) {
+      if (navigator == null ||
+          token == null ||
+          identity == null ||
+          openingInvite) {
         return;
       }
       openingInvite = true;
@@ -82,31 +88,29 @@ class _AminoAppState extends State<AminoApp> {
   }
 
   Future<void> restore() async {
+    Map<String, dynamic>? restoredIdentity;
     try {
-      final result = await api.me();
-      if (mounted) {
-        setState(() {
-          identity = result;
-          loading = false;
-        });
-        openPendingInvite();
-      }
+      restoredIdentity = await api.me();
     } on AuthSessionExpired {
-      await api.logout();
-      if (mounted) {
-        setState(() {
-          identity = null;
-          loading = false;
-        });
+      try {
+        await api.clearLocalSession();
+      } on Object {
+        // A storage failure must not hold the launch screen indefinitely.
       }
     } on AuthException {
+      // Show the access screen when Amino is unreachable or no session exists.
+    } on Object catch (error, stackTrace) {
+      debugPrint('Amino session restore failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
       if (mounted) {
         setState(() {
-          identity = null;
+          identity = restoredIdentity;
           loading = false;
         });
       }
     }
+    if (restoredIdentity != null) openPendingInvite();
   }
 
   void onAuthenticated(Map<String, dynamic> value) {

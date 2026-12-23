@@ -32,7 +32,9 @@ class AuthApi {
             : 'Desktop',
       );
       headers?.forEach(request.headers.set);
-      final cookie = await storage.read(key: _cookieKey);
+      final cookie = await storage
+          .read(key: _cookieKey)
+          .timeout(const Duration(seconds: 5));
       if (cookie != null && cookie.isNotEmpty) {
         request.headers.set(HttpHeaders.cookieHeader, cookie);
       }
@@ -47,12 +49,19 @@ class AuthApi {
       if (setCookie != null) {
         final value = _extractCookie(setCookie);
         if (value == null) {
-          await storage.delete(key: _cookieKey);
+          await storage
+              .delete(key: _cookieKey)
+              .timeout(const Duration(seconds: 5));
         } else {
-          await storage.write(key: _cookieKey, value: value);
+          await storage
+              .write(key: _cookieKey, value: value)
+              .timeout(const Duration(seconds: 5));
         }
       }
-      final text = await utf8.decoder.bind(response).join();
+      final text = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 12));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         if (path == '/auth/me' && response.statusCode == 401) {
           throw const AuthSessionExpired();
@@ -82,6 +91,8 @@ class AuthApi {
       final value = jsonDecode(text);
       if (value is Map<String, dynamic> || value is List<dynamic>) return value;
       throw const AuthException('Respuesta inválida del servidor.');
+    } on TimeoutException {
+      throw const AuthException('Amino ha tardado demasiado en responder.');
     } on SocketException {
       throw const AuthException('No hay conexión con Amino.');
     } on HttpException {
@@ -222,12 +233,11 @@ class AuthApi {
     String communityId,
     String feedbackId,
     String status,
-  ) async =>
-      _send(
-        '/v1/communities/$communityId/feedback/$feedbackId',
-        method: 'PATCH',
-        body: {'status': status},
-      );
+  ) async => _send(
+    '/v1/communities/$communityId/feedback/$feedbackId',
+    method: 'PATCH',
+    body: {'status': status},
+  );
 
   Future<List<dynamic>> sessions() async =>
       (await _send('/v1/sessions')) as List<dynamic>;
@@ -277,30 +287,36 @@ class AuthApi {
   Future<void> leaveCommunity(String id) async =>
       _send('/v1/salir', method: 'POST', body: {'community_id': id});
 
-  Future<void> appointCommunityLeader(String communityId, String accountId) async =>
-      _send(
-        '/v1/communities/$communityId/leaders',
-        method: 'POST',
-        body: {'account_id': accountId},
-      );
+  Future<void> appointCommunityLeader(
+    String communityId,
+    String accountId,
+  ) async => _send(
+    '/v1/communities/$communityId/leaders',
+    method: 'POST',
+    body: {'account_id': accountId},
+  );
 
-  Future<void> removeCommunityMember(String communityId, String accountId) async =>
-      _send(
-        '/v1/communities/$communityId/members/$accountId',
-        method: 'DELETE',
-      );
+  Future<void> removeCommunityMember(
+    String communityId,
+    String accountId,
+  ) async => _send(
+    '/v1/communities/$communityId/members/$accountId',
+    method: 'DELETE',
+  );
 
-  Future<void> transferCommunityOwner(String communityId, String accountId) async =>
-      _send(
-        '/v1/communities/$communityId/owner/$accountId',
-        method: 'PUT',
-      );
+  Future<void> transferCommunityOwner(
+    String communityId,
+    String accountId,
+  ) async =>
+      _send('/v1/communities/$communityId/owner/$accountId', method: 'PUT');
 
-  Future<void> revokeCommunityLeader(String communityId, String accountId) async =>
-      _send(
-        '/v1/communities/$communityId/leaders/$accountId',
-        method: 'DELETE',
-      );
+  Future<void> revokeCommunityLeader(
+    String communityId,
+    String accountId,
+  ) async => _send(
+    '/v1/communities/$communityId/leaders/$accountId',
+    method: 'DELETE',
+  );
 
   Future<List<dynamic>> communityInvites(String communityId) async =>
       (await _send('/v1/communities/$communityId/invites')) as List<dynamic>;
@@ -313,18 +329,17 @@ class AuthApi {
       (await _send(
             '/v1/communities/$communityId/invites',
             method: 'POST',
-            body: {
-              'max_uses': maxUses,
-              'expires_in_days': expiresInDays,
-            },
+            body: {'max_uses': maxUses, 'expires_in_days': expiresInDays},
           ))
           as Map<String, dynamic>;
 
-  Future<void> revokeCommunityInvite(String communityId, String inviteId) async =>
-      _send(
-        '/v1/communities/$communityId/invites/$inviteId/revoke',
-        method: 'POST',
-      );
+  Future<void> revokeCommunityInvite(
+    String communityId,
+    String inviteId,
+  ) async => _send(
+    '/v1/communities/$communityId/invites/$inviteId/revoke',
+    method: 'POST',
+  );
 
   Future<Map<String, dynamic>> previewCommunityInvite(String token) async =>
       (await _send('/v1/invites/$token')) as Map<String, dynamic>;
@@ -513,8 +528,12 @@ class AuthApi {
     try {
       await _send('/auth/logout', method: 'POST');
     } finally {
-      await storage.delete(key: _cookieKey);
+      await clearLocalSession();
     }
+  }
+
+  Future<void> clearLocalSession() async {
+    await storage.delete(key: _cookieKey).timeout(const Duration(seconds: 5));
   }
 }
 
