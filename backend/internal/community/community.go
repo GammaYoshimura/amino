@@ -692,13 +692,22 @@ func (s *Service) profile(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if len(q) > 80 {
+	sort := r.URL.Query().Get("sort")
+	if sort == "" {
+		sort = "recent"
+	}
+	if len(q) > 80 || (sort != "recent" && sort != "popular") {
 		http.Error(w, "invalid request", 400)
 		return
 	}
+	orderBy := "c.created_at DESC"
+	if sort == "popular" {
+		orderBy = "members DESC,c.created_at DESC"
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id),c.description,c.rules,c.accent_color FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY c.created_at DESC LIMIT 50", auth.Current(r).ID, q)
+	query := "SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id) AS members,c.description,c.rules,c.accent_color FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY " + orderBy + " LIMIT 50"
+	rows, err := s.DB.Query(ctx, query, auth.Current(r).ID, q)
 	if err != nil {
 		http.Error(w, "unavailable", 503)
 		return
