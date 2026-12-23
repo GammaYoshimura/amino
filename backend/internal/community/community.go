@@ -698,7 +698,7 @@ func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id),c.description,c.accent_color FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY c.created_at DESC LIMIT 50", auth.Current(r).ID, q)
+	rows, err := s.DB.Query(ctx, "SELECT c.id,c.name,c.slug,(SELECT count(*) FROM memberships m WHERE m.community_id=c.id),c.description,c.rules,c.accent_color FROM communities c WHERE c.visibility='public' AND NOT EXISTS (SELECT 1 FROM memberships mine WHERE mine.community_id=c.id AND mine.account_id=$1::uuid) AND ($2='' OR c.name ILIKE '%' || $2 || '%' OR c.slug ILIKE '%' || $2 || '%') ORDER BY c.created_at DESC LIMIT 50", auth.Current(r).ID, q)
 	if err != nil {
 		http.Error(w, "unavailable", 503)
 		return
@@ -710,12 +710,13 @@ func (s *Service) discover(w http.ResponseWriter, r *http.Request) {
 		Slug    string
 		Members int64
 		Description string `json:"description"`
+		Rules string `json:"rules"`
 		AccentColor string `json:"accent_color"`
 	}
 	values := make([]result, 0)
 	for rows.Next() {
 		var v result
-		if rows.Scan(&v.ID, &v.Name, &v.Slug, &v.Members, &v.Description, &v.AccentColor) != nil {
+		if rows.Scan(&v.ID, &v.Name, &v.Slug, &v.Members, &v.Description, &v.Rules, &v.AccentColor) != nil {
 			http.Error(w, "unavailable", 503)
 			return
 		}
