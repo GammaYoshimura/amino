@@ -2428,15 +2428,6 @@ class _ChatsPageState extends State<ChatsPage> {
         padding: const EdgeInsets.all(Spacing.medium),
         children: [
           if (loading) const LinearProgressIndicator(),
-          if (error != null) ListTile(title: Text(error!)),
-          if (!loading && chats.isEmpty && error == null)
-            const Padding(
-              padding: EdgeInsets.all(Spacing.large),
-              child: Text(
-                'Aún no hay salas. Crea la primera.',
-                textAlign: TextAlign.center,
-              ),
-            ),
           AsyncStateBanner(
             loading: loading,
             error: error,
@@ -4344,32 +4335,90 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         ? Center(
             child: Padding(
               padding: const EdgeInsets.all(Spacing.large),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.link_off, size: 40),
-                  const SizedBox(height: Spacing.medium),
-                  Text('Este enlace no está disponible: $error'),
-                ],
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Icon(
+                          Icons.link_off_rounded,
+                          color: Theme.of(context).colorScheme.error,
+                          size: 29,
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      Text(
+                        'Esta invitación ya no está disponible',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w900),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        error!,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           )
         : joined
         ? Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.check_circle_outline, size: 48),
-                const SizedBox(height: Spacing.medium),
-                Text(
-                  'Ya formas parte de ${community?['name'] ?? 'la comunidad'}.',
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.large),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 62,
+                        height: 62,
+                        decoration: const BoxDecoration(
+                          color: Color(0xffe6f7ee),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.check_rounded,
+                          color: Color(0xff198754),
+                          size: 34,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        '¡Ya eres parte!',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Te has unido a ${community?['name'] ?? 'la comunidad'}.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 17),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Volver a Amino'),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: Spacing.medium),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Volver a Amino'),
-                ),
-              ],
+              ),
             ),
           )
         : ListView(
