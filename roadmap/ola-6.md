@@ -89,5 +89,8 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2314 | B217 | Dar protagonismo a la barra lateral | Implementado, APK 68 compilada |
 | 2315 | B218 | Pulir estados de chat e invitación | Implementado, APK 69 compilada |
 | 2316 | B219 | Hacer visual y amplia la paleta comunitaria | Implementado, APK 70 compilada |
+| 2317 | B220 | Previsualizar el tema comunitario en vivo | Implementado, APK 72 compilada |
+| 2318 | B221 | Crear comunidad en pantalla completa | Implementado, APK 72 compilada |
+| 2319 | B222 | Publicar en editor de pantalla completa | Implementado, APK 72 compilada |
 
 Siguientes prioridades: extender la identidad visual al feed, perfiles y descubrimiento, mejorar pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
