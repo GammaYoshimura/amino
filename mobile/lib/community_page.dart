@@ -1702,6 +1702,123 @@ class _FeedPageState extends State<FeedPage> {
                 ),
             ],
           ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  communityColor,
+                  Color.lerp(communityColor, const Color(0xff211536), .2)!,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(26),
+            ),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .18),
+                        borderRadius: BorderRadius.circular(17),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Colors.white,
+                        size: 27,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            value(widget.community, 'name') as String? ??
+                                'Comunidad',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                          ),
+                          Text(
+                            'amino/${value(widget.community, 'slug') as String? ?? ''}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Colors.white.withValues(alpha: .84),
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.groups_rounded,
+                      color: Colors.white.withValues(alpha: .9),
+                    ),
+                  ],
+                ),
+                if (((value(widget.community, 'description') as String?) ?? '')
+                    .trim()
+                    .isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    value(widget.community, 'description') as String,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.white,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.forum_rounded,
+                      color: Colors.white.withValues(alpha: .9),
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Un lugar para compartir lo que te gusta',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Conversaciones',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text(
+                '${posts.length} ${posts.length == 1 ? 'publicación' : 'publicaciones'}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           AsyncStateBanner(
             loading: loading,
             error: error,
@@ -1741,29 +1858,93 @@ class _FeedPageState extends State<FeedPage> {
             if (post is Map<String, dynamic>)
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(Spacing.medium),
+                  padding: const EdgeInsets.fromLTRB(17, 15, 13, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if ((value(post, 'category') as String? ?? 'general') !=
-                          'general')
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Chip(
-                            label: Text(
-                              communityPostCategoryLabel(
-                                value(post, 'category') as String? ?? 'general',
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 19,
+                            backgroundColor: communityColor.withValues(
+                              alpha: .14,
+                            ),
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: communityColor,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  value(post, 'author') as String? ?? 'Miembro',
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                Text(
+                                  'en ${value(widget.community, 'name') as String? ?? 'la comunidad'}',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if ((value(post, 'category') as String? ??
+                                  'general') !=
+                              'general')
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: communityColor.withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                communityPostCategoryLabel(
+                                  value(post, 'category') as String? ??
+                                      'general',
+                                ),
+                                style: TextStyle(
+                                  color: communityColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
                       Text(
                         value(post, 'title') as String? ?? '',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          height: 1.15,
+                        ),
                       ),
-                      const SizedBox(height: Spacing.small),
-                      Text(value(post, 'body') as String? ?? ''),
+                      const SizedBox(height: 8),
+                      Text(
+                        value(post, 'body') as String? ?? '',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(height: 1.42),
+                      ),
+                      const SizedBox(height: 10),
+                      Divider(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: .45),
+                        height: 1,
+                      ),
                       Row(
                         children: [
                           Expanded(
