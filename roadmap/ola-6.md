@@ -62,5 +62,6 @@ Esta ola se añade a la secuencia numérica sin bloquear entregas por olas anter
 | 2287 | B190 | Incluir las reglas públicas en el descubrimiento | Implementado |
 | 2288 | B191 | Mostrar reglas públicas en la previsualización comunitaria | Implementado |
 | 2289 | B192 | Ordenar comunidades públicas por popularidad | Implementado |
+| 2290 | B193 | Elegir orden reciente o popular al explorar | Pendiente de compilación |
 
 Siguientes prioridades: identidad visual de comunidad, mejorar descubrimiento y pertenencia, y preparar feedback de beta. Añadir cada elemento a `seguimiento.csv` con dependencias antes de contarlo.
