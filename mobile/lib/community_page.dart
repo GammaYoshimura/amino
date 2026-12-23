@@ -939,6 +939,29 @@ class _RecentPageState extends State<RecentPage> {
     child: ListView(
       padding: const EdgeInsets.all(Spacing.medium),
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'TU COMUNIDAD EN MOVIMIENTO',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: const Color(0xff7954cc),
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Lo último de tu gente',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
         AsyncStateBanner(
           loading: loading,
           error: error,
@@ -949,26 +972,8 @@ class _RecentPageState extends State<RecentPage> {
         for (final item in posts)
           if (item is Map<String, dynamic>)
             Card(
-              child: ListTile(
-                isThreeLine: true,
-                leading: const CircleAvatar(
-                  child: Icon(Icons.article_outlined),
-                ),
-                title: Text(value(item, 'title') as String? ?? ''),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${value(item, 'community_name') ?? 'Comunidad'} · ${value(item, 'author') ?? 'Miembro'}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                    Text(
-                      value(item, 'body') as String? ?? '',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
                 onTap: () => Navigator.push(
                   context,
                   aminoRoute(
@@ -981,6 +986,52 @@ class _RecentPageState extends State<RecentPage> {
                         'name': value(item, 'community_name'),
                       },
                     ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: const Color(0xffeee6ff),
+                            child: Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 17,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${value(item, 'community_name') ?? 'Comunidad'} · ${value(item, 'author') ?? 'Miembro'}',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_rounded, size: 18),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        value(item, 'title') as String? ?? '',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        value(item, 'body') as String? ?? '',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(height: 1.4),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -2524,26 +2575,8 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
           for (final raw in rooms)
             if (raw is Map<String, dynamic>)
               Card(
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.forum_outlined),
-                  ),
-                  title: Text(value(raw, 'chat_name') as String? ?? 'Sala'),
-                  subtitle: Text(
-                    '${value(raw, 'community_name') ?? 'Comunidad'} · ${value(raw, 'participants') ?? 0} participantes\n${value(raw, 'last_message') ?? 'Sin mensajes todavía'}',
-                  ),
-                  isThreeLine: true,
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (action) {
-                      if (action == 'leave') leave(raw);
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'leave',
-                        child: Text('Abandonar sala'),
-                      ),
-                    ],
-                  ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
                   onTap: () => Navigator.of(context).push(
                     aminoRoute(
                       '/chat/room',
@@ -2554,6 +2587,70 @@ class _JoinedChatsPageState extends State<JoinedChatsPage> {
                           'name': value(raw, 'chat_name'),
                         },
                       ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xff7146de), Color(0xfff07898)],
+                            ),
+                            borderRadius: BorderRadius.circular(17),
+                          ),
+                          child: const Icon(
+                            Icons.forum_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                value(raw, 'chat_name') as String? ?? 'Sala',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${value(raw, 'community_name') ?? 'Comunidad'} · ${value(raw, 'participants') ?? 0} participantes',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                value(raw, 'last_message') as String? ??
+                                    'Sin mensajes todavía',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (action) {
+                            if (action == 'leave') leave(raw);
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'leave',
+                              child: Text('Abandonar sala'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
